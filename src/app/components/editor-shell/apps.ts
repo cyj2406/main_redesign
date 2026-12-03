@@ -1,11 +1,11 @@
-import artImage from "@/assets/home/editor/image.png";
-import artWord from "@/assets/home/editor/word.png";
-import artHangul from "@/assets/home/editor/hangul.png";
-import artPpt from "@/assets/home/editor/ppt.png";
-import artExcel from "@/assets/home/editor/excel.png";
-import artPdf from "@/assets/home/editor/pdf.png";
-import artUiDesign from "@/assets/home/editor/ui-design.png";
-import artVideo from "@/assets/home/editor/video-edit.png";
+import artImage from "@/assets/home/features/image.png";
+import artWord from "@/assets/home/features/docx.png";
+import artHangul from "@/assets/home/features/hwp.png";
+import artPpt from "@/assets/home/features/pptx.png";
+import artExcel from "@/assets/home/features/xlsx.png";
+import artPdf from "@/assets/home/features/pdf-form.png";
+import artUiDesign from "@/assets/home/features/ui-design.png";
+import artVideo from "@/assets/home/features/video.png";
 
 /**
  * 딸깍 편집기 목록 — 홈 "편집기 바로 열기"와 공통 헤더 앱 이름 ▾(앱 전환 격자)가 **같은 목록**을 쓴다(2026-11-19).
@@ -25,14 +25,4 @@ export const EDITOR_APPS: EditorApp[] = [
   { id: "uidesign", label: "UI 디자인", hint: "피그마 파일과 화면 디자인", art: artUiDesign }, // 딸깍 UI 디자인
   { id: "image", label: "이미지", hint: "레이어 사진 편집", art: artImage }, // 딸깍 포토(레이어 분리 포함)
   { id: "video", label: "영상", hint: "간단한 영상 편집", art: artVideo }, // 딸깍 영상편집
-];
-
-/**
- * 새로 만들기 메뉴 묶음(2026-11-20, 사용자 "더 추가될 수도 있는데 격자는 비효율적"). Google Drive "새로 만들기"처럼 종류별 한 줄 목록.
- * 편집기가 늘면 맞는 묶음에 id만 넣는다. 10개를 넘으면 메뉴 맨 위에 검색 칸을 붙인다(docs/home-plan-b.md).
- */
-export const EDITOR_GROUPS: { label: string; ids: EditorAppId[] }[] = [
-  { label: "문서", ids: ["hangul", "word", "pdf"] },
-  { label: "표 · 발표", ids: ["excel", "ppt"] },
-  { label: "디자인 · 미디어", ids: ["uidesign", "image", "video"] },
 ];

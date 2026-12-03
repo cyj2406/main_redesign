@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useMemo, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Pin, PinOff, MoreHorizontal, Pencil, Trash2, ChevronRight as ChevronRightIcon, Clapperboard, FilePen, Frame as FrameIcon, MessageSquare, Presentation, type LucideIcon, Sparkles as SparklesIcon, HelpCircle, Settings as SettingsIcon, UserRound, Users, Mail, LogOut, Palette, Bell, Building2, Plug, Brain, Coins, CreditCard, Monitor, Sun, Moon, FileText, FileVideo, FileSpreadsheet, FileType2, Compass, Image as ImageIcon, X as XIcon, Play, Volume2, Maximize2, Minimize2, BookOpen, Search, Plus, Upload, Check } from "lucide-react";
+import { MoreHorizontal, ChevronRight as ChevronRightIcon, Sparkles as SparklesIcon, HelpCircle, Settings as SettingsIcon, UserRound, Users, Mail, LogOut, Palette, Bell, Building2, Plug, Brain, Coins, CreditCard, Monitor, Sun, Moon, FileText, FileVideo, FileSpreadsheet, FileType2, Compass, Image as ImageIcon, X as XIcon, Play, Volume2, Maximize2, Minimize2, BookOpen, Search, Plus, Upload, Check } from "lucide-react";
 
 // ── 공통 에셋 ──────────────────────────────────────────────────────────────────
 import svgPaths from "@/imports/새대화딸깍/svg-yz49hawimu";
@@ -30,14 +30,19 @@ import { IconButton } from "@/app/components/common/IconButton";
 import { useFocusTrap } from "@/app/components/common/useFocusTrap";
 import ClampedText from "@/app/components/common/ClampedText";
 import { COMPOSER_PLACEHOLDER } from "@/app/copy";
-import { color, controlHeight, f, motion, radius, shadow, SUBTITLE_COLOR, typography } from "@/app/styleTokens";
+import { color, controlHeight, f, featureEntry, motion, radius, shadow, SUBTITLE_COLOR, typography } from "@/app/styleTokens";
 import FormFillDesktop from "@/app/components/formfill/FormFillDesktop";
 import RecommendedCarousel from "@/app/components/home/RecommendedCarousel";
 import HomeSearch from "@/app/components/home/HomeSearch";
-import { EditorQuickLinks, type EditorKind } from "@/app/components/home/EditorQuickLinks";
+import { type EditorKind } from "@/app/components/home/EditorQuickLinks";
+import { HomeFeatureGrid } from "@/app/components/home/HomeFeatureGrid";
 import { HomeB } from "@/app/components/home/HomeB";
 import { MyWorkScreen as MyWorkList, PINS_EVENT } from "@/app/components/mywork/MyWorkScreen";
-import { EDITOR_APPS, EDITOR_GROUPS } from "@/app/components/editor-shell/apps";
+import { EDITOR_APPS } from "@/app/components/editor-shell/apps";
+import { FEATURE_GROUPS, runFeature, type FeatureHandlers } from "@/app/components/home/featureCatalog";
+import { WORK_KINDS, workKindOf } from "@/app/data/workKinds";
+import { ToolIcon } from "@/app/components/common/ToolIcon";
+import { WorkItemMenu } from "@/app/components/common/WorkItemMenu";
 import SearchResultsScreen from "@/app/components/home/SearchResultsScreen";
 import AllTemplatesScreen from "@/app/components/home/AllTemplatesScreen";
 import CardNewsEditorScreen from "@/app/components/home/CardNewsEditorScreen";
@@ -992,11 +997,10 @@ const SIDEBAR_RAIL_W = 76;
  * recentForms 를 넘기면 "최근 서식"이 클릭 가능한 목록으로 바뀌고 currentFormId 가
  * 활성 표시된다. 안 넘기면 기존처럼 recentTemplates 를 정적으로 렌더한다.
  */
-/** 사이드바 "최근 작업" 아이콘(2026-11-19) — 편집기 일러스트 대신 사이드바 다른 아이콘과 같은 선 아이콘(#90A1B9 · 1.66) */
-const RECENT_ICON: Record<string, LucideIcon> = {
-  hangul: FilePen, word: FileText, excel: FileSpreadsheet, ppt: Presentation, pdf: FileType2, uidesign: FrameIcon, image: ImageIcon, video: Clapperboard,
-};
-const recentIcon = (kind: string, color = "#90A1B9") => { const I = RECENT_ICON[kind] ?? FileText; return <I size={19} strokeWidth={1.66} color={color} className="shrink-0" />; };
+/** 사이드바 "최근" 아이콘(2026-11-19 편집기별 선 아이콘, 2026-12-03 작업 종류 분류표로): 파일이든 대화든 어떤 기능으로 만든 건지에 따라
+ *  같은 회색 선 아이콘(#90A1B9 · 1.66). 분류표는 data/workKinds.ts, 내 작업과 같다. name 은 대화를 기능으로 나눌 때 쓴다 */
+/** 최근 목록 아이콘: 작업 종류의 ToolIcon. 색은 감싼 칸(.dk-nav-item__icon)이 정한다(기본 #90A1B9, hover·활성은 줄 글자색) */
+const recentIcon = (kind: string, name = "") => <ToolIcon id={WORK_KINDS[workKindOf(kind, name)].icon} size={20} />;
 
 /** 홈 B안 사이드바 목록 — 고정(최대 5) · 최근(파일과 대화를 한 목록에, 2026-11-20 사용자 "최근 하나로 합치자"). 줄에 마우스를 올리면 📌 · ⋯(이름 바꾸기 · 삭제) */
 type SideItem = { key: string; orig: string; label: string; kind: string; at: number; file?: RecentEditorFile };
@@ -1071,9 +1075,8 @@ function SideRow({ it, isPinned, onTogglePin, onOpenFile }: { it: SideItem; isPi
     if (it.file) renameEditorFile(it.file, n); else renameChat(it.orig, n);
   };
   const remove = () => { setMenu(false); setConfirmDel(false); if (isPinned) onTogglePin(it.key); if (it.file) deleteEditorFile(it.file); else hideChat(it.orig); };
-  const icon = <span className="shrink-0 flex items-center justify-center" style={{ width: 20, height: 20 }} aria-hidden>{it.kind === "chat" ? <MessageSquare size={18} strokeWidth={1.66} color="#90A1B9" /> : recentIcon(it.kind)}</span>;
+  const icon = <span className="dk-nav-item__icon shrink-0 flex items-center justify-center" style={{ width: 20, height: 20 }} aria-hidden>{recentIcon(it.kind, it.label)}</span>;
   const iconBtn = "size-7 rounded-md flex items-center justify-center hover:bg-black/[0.06] outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[#4f7bff]";
-  const item = "w-full h-9 px-2.5 rounded-lg flex items-center gap-2 text-left hover:bg-[#f1f5f9] outline-none focus-visible:ring-2 focus-visible:ring-[#4f7bff]";
   if (editing) {
     return (
       <div className="h-10 rounded-[14px] flex items-center gap-3 pl-3 pr-2" style={{ background: "#f1f5f9" }}>
@@ -1087,29 +1090,21 @@ function SideRow({ it, isPinned, onTogglePin, onOpenFile }: { it: SideItem; isPi
   return (
     <div ref={ref} className="group relative">
       <button type="button" title={it.label} onClick={() => it.file && onOpenFile(it.file)}
-        className={`dk-nav-item dk-nav-item--sub w-full h-10 rounded-[14px] flex items-center gap-3 pl-3 ${menu ? "pr-[68px]" : "pr-3 group-hover:pr-[68px]"} text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4f7bff]`}>
+        className={`dk-nav-item dk-nav-item--sub w-full h-10 rounded-[14px] flex items-center gap-3 pl-3 ${menu ? "pr-10" : "pr-3 group-hover:pr-10"} text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4f7bff]`}>
         {icon}
         <span className="dk-nav-item__label truncate" style={{ ...f, fontWeight: 400, fontSize: 14, lineHeight: "20px", letterSpacing: "-0.2px" }}>{it.label}</span>
       </button>
-      {/* 📌 · ⋯ 모두 마우스를 올렸을 때만(2026-11-20 사용자 "고정돼도 계속 뜨지 말고 호버 시"). 고정한 줄은 "고정" 묶음에 있어서 따로 표시가 없어도 안다 */}
+      {/* ⋯ 는 마우스를 올렸을 때만(2026-11-20 사용자 "고정돼도 계속 뜨지 말고 호버 시"). 고정은 ⋯ 메뉴 안(2026-12-03, 내 작업과 같은 메뉴) */}
       <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center">
         <button ref={moreRef} type="button" aria-label={`${it.label} 더 보기`} title="더 보기" aria-expanded={menu} onClick={() => { setMenu((v) => !v); setConfirmDel(false); }}
           className={`${iconBtn} ${menu ? "opacity-100 bg-black/[0.06]" : "opacity-0 group-hover:opacity-100"}`}>
           <MoreHorizontal size={16} color="#64748b" />
         </button>
-        <button type="button" aria-label={isPinned ? `${it.label} 고정 풀기` : `${it.label} 고정하기`} title={isPinned ? "고정 풀기" : "고정하기"} onClick={() => onTogglePin(it.key)}
-          className={`${iconBtn} ${menu ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}>
-          {isPinned ? <PinOff size={14} color="#64748b" /> : <Pin size={14} color="#64748b" />}
-        </button>
       </div>
       {menu && createPortal(
         <div ref={menuRef} role="menu" aria-label={`${it.label} 메뉴`} className="fixed z-[200] w-[184px] bg-white rounded-xl p-1.5" style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, boxShadow: "0px 8px 32px rgba(0,0,0,0.14)", border: "1px solid #e5e7eb" }}>
-          <button type="button" role="menuitem" onClick={() => { setMenu(false); setDraft(it.label); setEditing(true); }} className={item} style={{ ...f, fontSize: 14, color: color.text.primary }}>
-            <Pencil size={15} color="#64748b" />이름 바꾸기
-          </button>
-          <button type="button" role="menuitem" onClick={() => (confirmDel ? remove() : setConfirmDel(true))} className={item} style={{ ...f, fontSize: 14, fontWeight: confirmDel ? 600 : 400, color: "#dc2626" }}>
-            <Trash2 size={15} color="#dc2626" />{confirmDel ? "한 번 더 누르면 삭제돼요" : "삭제"}
-          </button>
+          <WorkItemMenu pinned={isPinned} onTogglePin={() => { setMenu(false); onTogglePin(it.key); }} onRename={() => { setMenu(false); setDraft(it.label); setEditing(true); }}
+            confirmDel={confirmDel} onDelete={() => (confirmDel ? remove() : setConfirmDel(true))} />
         </div>,
         document.body,
       )}
@@ -1117,7 +1112,7 @@ function SideRow({ it, isPinned, onTogglePin, onOpenFile }: { it: SideItem; isPi
   );
 }
 
-function SidebarDrawer({ open, onClose, currentScreen, onNavigate, onSettingsOpen, onStartTutorial, variant = "drawer", collapsed = false, onToggleCollapsed, recentForms, currentFormId, onSelectForm, recentFiles = [], onOpenRecentFile, planB = false, onNewEditor }: {
+function SidebarDrawer({ open, onClose, currentScreen, onNavigate, onSettingsOpen, onStartTutorial, variant = "drawer", collapsed = false, onToggleCollapsed, recentForms, currentFormId, onSelectForm, recentFiles = [], onOpenRecentFile, planB = false, onNewEditor, featureHandlers }: {
   open: boolean; onClose: () => void;
   currentScreen: Screen; onNavigate: (s: Screen) => void;
   onSettingsOpen: () => void;
@@ -1135,6 +1130,8 @@ function SidebarDrawer({ open, onClose, currentScreen, onNavigate, onSettingsOpe
   /** 홈 B안 사이드바(2026-11-20 시안, docs/home-plan-b.md): [＋ 새로 만들기 · 홈 · 내 작업], 고정 묶음, 최근 하나로(오늘 · 이번 주 · 이전), 접힌 줄에 최근 파일 아이콘, 접힌 줄에 마우스를 올리면 떠오름 */
   planB?: boolean;
   onNewEditor?: (kind: EditorKind) => void;
+  /** 새로 만들기 메뉴에서 기능을 눌렀을 때(2026-12-03). 홈 기능 격자와 같은 할 일. 없으면 편집기 항목만 onNewEditor 로 연다 */
+  featureHandlers?: FeatureHandlers;
 }) {
   const nav = (s: Screen) => { onNavigate(s); onClose(); };
   // ── B안 상태 ──
@@ -1255,23 +1252,43 @@ function SidebarDrawer({ open, onClose, currentScreen, onNavigate, onSettingsOpe
                   <Plus size={20} strokeWidth={1.8} />
                   {!railed && <span className="dk-nav-item__label" style={{ ...f, fontWeight: 500, fontSize: 16, lineHeight: "24px", letterSpacing: "-0.35px" }}>새로 만들기</span>}
                 </button>
-                {newOpen && (
-                  // 접힌 줄: 메뉴가 스크롤 영역(overflow) 안이라 줄 밖으로 뜨면 잘려 안 보였다 → 버튼 위치 기준 fixed로 띄운다(2026-11-20)
-                  // 2026-11-20: 2열 그림 격자 → 종류별 한 줄 목록(편집기가 늘어도 줄만 추가). 줄 36px · 아이콘 20px · 넘치면 메뉴 안에서 스크롤
-                  <div className={`z-[70] bg-white rounded-xl py-1.5 w-[232px] overflow-y-auto ${railed ? "fixed" : "absolute left-0 top-full mt-2"}`} style={{ boxShadow: "0px 8px 32px rgba(0,0,0,0.14)", border: "1px solid #e5e7eb", scrollbarWidth: "thin", ...(railed && newWrapRef.current ? (() => { const r = newWrapRef.current.getBoundingClientRect(); const top = Math.max(8, Math.min(r.top, window.innerHeight - 420)); return { left: r.right + 14, top, maxHeight: window.innerHeight - top - 8 }; })() : { maxHeight: "min(480px, 70vh)" }) }} role="menu" aria-label="새로 만들기">
-                    {EDITOR_GROUPS.map((g, gi) => (
-                      <div key={g.label} role="group" aria-label={g.label} style={gi ? { borderTop: "1px solid #f1f5f9", marginTop: 6, paddingTop: 6 } : undefined}>
-                        <p className="px-3 pt-1 pb-1" style={{ ...f, fontSize: 12, fontWeight: 600, color: color.text.secondary }}>{g.label}</p>
-                        {g.ids.map((id) => EDITOR_APPS.find((a) => a.id === id)!).map((a) => (
-                          <button key={a.id} type="button" role="menuitem" title={a.hint} onClick={() => { setNewOpen(false); setPeek(false); onNewEditor?.(a.id); onClose(); }} className="w-[calc(100%-12px)] mx-1.5 h-9 rounded-lg flex items-center gap-2.5 px-2 text-left hover:bg-[#f1f5f9] outline-none focus-visible:ring-2 focus-visible:ring-[#4f7bff]">
-                            <img src={a.art} alt="" className="size-5 object-contain shrink-0" />
-                            <span style={{ ...f, fontSize: 14, fontWeight: 500, color: "#1e293b" }}>{a.label}</span>
-                          </button>
+                {newOpen && (() => {
+                  // 2026-12-03 (사용자 "너무 에바야, 보기 쉽게"): 17줄 세로 목록 → 홈 기능 격자처럼 세 묶음을 나란히(세 칸, 칸마다 최대 6줄).
+                  // 키가 홈 한 묶음 높이로 줄어 한눈에 보이고, 홈에서 본 배치(왼쪽 오피스, 가운데 콘텐츠, 오른쪽 디자인)와 같다.
+                  // 넓어서 사이드바 스크롤 영역에 잘리지 않게 버튼 위치 기준 fixed. 좁은 화면(드로어)은 한 칸 목록 그대로.
+                  // 준비 중 표시는 하지 않는다(실제 서비스에는 준비 중 기능이 없다). 이 시안에서 누르면 홈과 같은 안내만 뜬다
+                  const wide = docked;
+                  const r = newWrapRef.current?.getBoundingClientRect();
+                  const pos = wide && r
+                    ? railed
+                      ? { position: "fixed" as const, left: r.right + 14, top: Math.max(8, Math.min(r.top, window.innerHeight - 340)) }
+                      : { position: "fixed" as const, left: r.left + 8, top: r.bottom + 8 }
+                    : undefined;
+                  return (
+                  <div className={`z-[70] bg-white rounded-xl overflow-y-auto ${wide ? "p-2" : `py-1.5 w-[232px] ${railed ? "fixed" : "absolute left-0 top-full mt-2"}`}`} style={{ boxShadow: "0px 8px 32px rgba(0,0,0,0.14)", border: "1px solid #e5e7eb", scrollbarWidth: "thin", ...(pos ?? { maxHeight: "min(480px, 70vh)" }), ...(pos ? { maxHeight: window.innerHeight - pos.top - 8 } : null) }} role="menu" aria-label="새로 만들기">
+                    <div className={wide ? "flex" : undefined}>
+                    {FEATURE_GROUPS.map((g, gi) => (
+                      <div key={g.title} role="group" aria-label={g.title} className={wide ? "w-[176px]" : undefined}
+                        style={gi ? (wide ? { borderLeft: "1px solid #f1f5f9", marginLeft: 4, paddingLeft: 4 } : { borderTop: "1px solid #f1f5f9", marginTop: 6, paddingTop: 6 }) : undefined}>
+                        <p className="px-3 pt-1 pb-1.5" style={{ ...f, fontSize: 12, fontWeight: 600, color: color.text.secondary }}>{g.title}</p>
+                        {g.items.map((it) => (
+                            <button key={it.label} type="button" role="menuitem" title={it.hint}
+                              onClick={() => {
+                                setNewOpen(false); setPeek(false); onClose();
+                                if (featureHandlers) runFeature(it, featureHandlers);
+                                else if (it.action.type === "editor") onNewEditor?.(it.action.kind);
+                              }}
+                              className={`${wide ? "w-[calc(100%-8px)] mx-1" : "w-[calc(100%-12px)] mx-1.5"} h-9 rounded-lg flex items-center gap-2.5 px-2 text-left hover:bg-[#f1f5f9] outline-none focus-visible:ring-2 focus-visible:ring-[#4f7bff]`}>
+                              <img src={it.art} alt="" className="size-6 object-contain shrink-0" />
+                              <span className="flex-1 min-w-0 truncate" style={{ ...f, fontSize: 14, fontWeight: 500, color: "#1e293b" }}>{it.label}</span>
+                            </button>
                         ))}
                       </div>
                     ))}
+                    </div>
                   </div>
-                )}
+                  );
+                })()}
               </div>
             )}
           </div>
@@ -1331,14 +1348,14 @@ function SidebarDrawer({ open, onClose, currentScreen, onNavigate, onSettingsOpe
                 {recentFiles.slice(0, 6).map((rf) => (
                   <button key={`${rf.kind}:${rf.id}`} type="button" title={`${rf.app} · ${rf.name}`} onClick={() => { onOpenRecentFile?.(rf); onClose(); }}
                     className="dk-nav-item dk-nav-item--sub w-full h-10 rounded-[14px] flex items-center gap-3 px-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4f7bff]">
-                    <span className="shrink-0 flex items-center justify-center" style={{ width: 20, height: 20 }}>{recentIcon(rf.kind)}</span>
+                    <span className="dk-nav-item__icon shrink-0 flex items-center justify-center" style={{ width: 20, height: 20 }} aria-hidden>{recentIcon(rf.kind, rf.name)}</span>
                     <span className="dk-nav-item__label truncate" style={{ ...f, fontWeight: 400, fontSize: 14, lineHeight: "20px", letterSpacing: "-0.2px" }}>{rf.name}</span>
                   </button>
                 ))}
                 {recentChats.map((c) => (
                   <div key={c} title={c} className="h-10 rounded-[14px] flex items-center gap-3 px-3">
-                    {/* 대화도 말풍선 선 아이콘(2026-11-19) — 아이콘 자리만 비워 두면 휑해 보였다. 편집기 파일은 편집기 아이콘, 대화는 말풍선으로 구분 */}
-                    <span className="shrink-0 flex items-center justify-center" style={{ width: 20, height: 20 }} aria-hidden><MessageSquare size={18} strokeWidth={1.66} color="#90A1B9" /></span>
+                    {/* 대화도 어떤 기능으로 시작했는지에 따라 아이콘(2026-12-03, data/workKinds.ts). 정해지지 않은 대화만 말풍선 */}
+                    <span className="dk-nav-item__icon shrink-0 flex items-center justify-center" style={{ width: 20, height: 20 }} aria-hidden>{recentIcon("chat", c)}</span>
                     <span className="truncate" style={{ ...f, fontWeight: 400, fontSize: 14, lineHeight: "20px", color: "#45556c", letterSpacing: "-0.2px" }}>{c}</span>
                   </div>
                 ))}
@@ -1359,6 +1376,8 @@ function SidebarDrawer({ open, onClose, currentScreen, onNavigate, onSettingsOpe
         .dk-nav-item .dk-nav-item__label { color: #1e293b; transition: color 160ms ease; }
         /* 하위 목록(최근 서식) — 기본 글자색만 기존 목록과 맞추고 hover/활성은 메뉴와 동일하게 쓴다. */
         .dk-nav-item--sub .dk-nav-item__label { color: #45556c; }
+        /* 최근 목록의 기능 아이콘(ToolIcon) — 기본은 연한 회색, hover·누름·활성일 때는 그 줄 글자색을 따른다. */
+        .dk-nav-item__icon { color: #90A1B9; transition: color 160ms ease; }
         /* 현재 페이지 — 브랜드 블루 텍스트/아이콘 + 블루 틴트 배경. 이동은 주지 않는다. */
         .dk-nav-item.is-active { background-color: #eef3ff; color: #4f7bff; }
         .dk-nav-item.is-active .dk-nav-item__label { color: #4f7bff; }
@@ -1370,6 +1389,8 @@ function SidebarDrawer({ open, onClose, currentScreen, onNavigate, onSettingsOpe
           .dk-nav-item:hover .dk-nav-item__label { color: #0f172a; }
           .dk-nav-item.is-active:hover { background-color: #e3ebff; color: #4f7bff; transform: none; }
           .dk-nav-item.is-active:hover .dk-nav-item__label { color: #4f7bff; }
+          .dk-nav-item:hover .dk-nav-item__icon { color: #0f172a; }
+          .dk-nav-item.is-active:hover .dk-nav-item__icon { color: #4f7bff; }
         }
 
         /* 터치 — 누르고 있는 동안만. 배경을 호버보다 한 단계 진하게(#e2e8f0) 해서
@@ -1378,6 +1399,9 @@ function SidebarDrawer({ open, onClose, currentScreen, onNavigate, onSettingsOpe
         .dk-nav-item:active .dk-nav-item__label { color: #0f172a; }
         .dk-nav-item.is-active:active { background-color: #dbe4ff; color: #4f7bff; transform: none; }
         .dk-nav-item.is-active:active .dk-nav-item__label { color: #4f7bff; }
+        .dk-nav-item.is-active .dk-nav-item__icon { color: #4f7bff; }
+        .dk-nav-item:active .dk-nav-item__icon { color: #0f172a; }
+        .dk-nav-item.is-active:active .dk-nav-item__icon { color: #4f7bff; }
 
         /* 터치에서는 들어갈 때도 빠질 때도 80ms — 손을 떼면 곧바로 원래대로 돌아온다. */
         @media (pointer: coarse) {
@@ -2213,7 +2237,7 @@ function FormsAIScreen({ activeTab, onTabChange, sortOption, onSortChange, scrol
 // ─── 화면 컴포넌트 ────────────────────────────────────────────────────────────
 
 /** 홈 시안 비교 스위치(2026-11-20, 임시) — 오른쪽 아래. B안을 지우면 이것도 지운다 */
-function HomeVariantSwitch({ value, onChange }: { value: "a" | "b"; onChange: (v: "a" | "b") => void }) {
+function HomeVariantSwitch({ value, onChange }: { value: HomeVariant; onChange: (v: HomeVariant) => void }) {
   return (
     <div className="fixed bottom-5 right-5 z-40 flex items-center gap-1 rounded-full bg-white p-1" style={{ ...f, boxShadow: "0px 8px 24px rgba(15,23,42,0.14)", border: `1px solid ${color.border.default}` }} role="radiogroup" aria-label="홈 시안">
       <span className="pl-3 pr-1" style={{ fontSize: 13, fontWeight: 600, color: color.text.secondary }}>홈 시안</span>
@@ -2224,7 +2248,16 @@ function HomeVariantSwitch({ value, onChange }: { value: "a" | "b"; onChange: (v
   );
 }
 
-function HomeScreen({ onSelectTask, onOpenCardNews, onOpenEditor, onSearch, onHelp, onViewAllTemplates, autoFocusHelper, onAutoFocusHelperHandled }: {
+type HomeVariant = "a" | "b";
+
+/** 데스크톱 홈: 첫 화면 맨 아래에 걸쳐 보일 템플릿 썸네일 높이, 격자 ↔ 템플릿 간격의 하한과 "여기까지만 간격에" 기준(HomeScreen) */
+const TEMPLATE_PEEK = 48;
+const TEMPLATE_GAP_MIN = 48;
+const TEMPLATE_GAP_SOFT = 160;
+
+function HomeScreen({ onSelectTask, onOpenCardNews, onOpenEditor, onSearch, onHelp, onViewAllTemplates, autoFocusHelper, onAutoFocusHelperHandled, onSoon }: {
+  /** 기능 격자에서 아직 화면이 없는 기능을 눌렀을 때 */
+  onSoon: (label: string) => void;
   onSelectTask: (taskId: string) => void;
   /** 작업별로 시작하기의 카드뉴스 카드 — 카드뉴스 브리프 편집 화면을 연다 */
   onOpenCardNews: () => void;
@@ -2242,8 +2275,45 @@ function HomeScreen({ onSelectTask, onOpenCardNews, onOpenEditor, onSearch, onHe
   // 셸(App)이 아니라 스크롤 컨테이너인 이 main 안에서 렌더한다.
   const isTabletRange = useIsTabletRange();
 
+  // 템플릿 살짝 보이기(2026-12-03, 데스크톱 1200 이상): 창 높이에 맞춰 첫 화면 맨 아래에 템플릿 썸네일 윗부분이
+  // TEMPLATE_PEEK 만큼만 걸치게 한다. 남는 높이는 격자 ↔ 템플릿 간격에 TEMPLATE_GAP_SOFT 까지 넣고,
+  // 그보다 크면 넘는 몫을 반씩 히어로 위(main 위쪽 여백)와 간격에 나눠 히어로가 가운데로 내려오게 한다.
+  // 창이 낮으면 간격은 TEMPLATE_GAP_MIN. 위쪽 여백은 격자를 움직이므로 잴 때 지금 넣어 둔 몫을 빼고 계산한다.
+  const mainRef = useRef<HTMLElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const main = mainRef.current, body = bodyRef.current;
+    if (!main || !body) return;
+    const wide = window.matchMedia("(min-width: 1200px)");
+    const fit = () => {
+      if (!wide.matches) { body.style.removeProperty("--home-section-gap"); main.style.removeProperty("padding-top"); return; }
+      const grid = body.querySelector(".feature-catalog"), section = body.querySelector("#template-start");
+      const thumb = section?.querySelector("img");
+      if (!grid || !section || !thumb) return;
+      const top = main.getBoundingClientRect().top - main.scrollTop;
+      const lifted = parseFloat(main.style.paddingTop) || 0;
+      const gridEnd = grid.getBoundingClientRect().bottom - top - lifted;
+      const headH = thumb.getBoundingClientRect().top - section.getBoundingClientRect().top; // 섹션 제목 + 부제 + 간격
+      const room = main.clientHeight - gridEnd - headH - TEMPLATE_PEEK;
+      const extra = Math.max(room - TEMPLATE_GAP_SOFT, 0);
+      const gap = Math.max(Math.min(room, TEMPLATE_GAP_SOFT) + extra / 2, TEMPLATE_GAP_MIN);
+      main.style.paddingTop = `${Math.round(extra / 2)}px`;
+      body.style.setProperty("--home-section-gap", `${Math.round(gap)}px`);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(main);
+    const grid = body.querySelector(".feature-catalog");
+    if (grid) ro.observe(grid);
+    wide.addEventListener("change", fit);
+    // 썸네일 이미지가 늦게 뜨면 섹션 제목 높이가 바뀌지 않아도 한 번 더 맞춘다
+    const t = window.setTimeout(fit, 400);
+    return () => { ro.disconnect(); wide.removeEventListener("change", fit); window.clearTimeout(t); };
+  }, []);
+
   return (
     <main
+      ref={mainRef}
       className="flex-1 flex flex-col pb-6 overflow-y-auto"
       style={{ scrollbarWidth: "none", paddingLeft: "var(--gap-screen-x)", paddingRight: "var(--gap-screen-x)" }}
     >
@@ -2263,10 +2333,11 @@ function HomeScreen({ onSelectTask, onOpenCardNews, onOpenEditor, onSearch, onHe
             섹션 자신의 margin-top으로 관리한다(RecommendedCarousel·TaskGrid 둘 다
             --home-section-gap) — 위 섹션 padding-bottom과 중복 합산되지 않도록
             한 곳(아래 섹션의 margin-top)에서만 정한다. */}
-        <div className="home-body w-full mx-auto flex flex-col" style={{ maxWidth: "var(--home-container)" }}>
-          <div className="flex flex-col items-center" style={{ gap: 24 }}>
+        <div ref={bodyRef} className="home-body w-full mx-auto flex flex-col" style={{ maxWidth: "var(--home-container)" }}>
+          {/* 검색창 ↔ 기능 격자 featureEntry.searchGap(40). 2026-12-03 "편집기 바로 열기" 줄(EditorQuickLinks, 8개)을 기능 17개 격자로 바꿨다 */}
+          <div className="flex flex-col items-center" style={{ gap: featureEntry.searchGap }}>
             <HomeSearch onSearch={onSearch} onHelp={onHelp} autoFocusHelper={autoFocusHelper} onAutoFocusHelperHandled={onAutoFocusHelperHandled} />
-            <EditorQuickLinks onOpenEditor={onOpenEditor} />
+            <HomeFeatureGrid onOpenEditor={onOpenEditor} onSearch={onSearch} onOpenCardNews={onOpenCardNews} onSoon={onSoon} />
           </div>
           <RecommendedCarousel onSelectTemplate={onSelectTask} onViewAll={onViewAllTemplates} />
           {/* "작업별로 시작하기"(TaskGrid)는 2026-11-19 요청으로 홈에서 뺐다. 컴포넌트 파일은 남겨 둠 */}
@@ -5492,9 +5563,9 @@ export default function App() {
   // 사이드바 "최근 작업"에서 연 파일 — 편집기를 그 파일로 연다(없으면 새 빈 파일)
   const [docInitialId, setDocInitialId] = useState<string | undefined>();
   // 홈 B안(2026-11-20 시안) — 지우려면 이 블록 · HomeB 렌더 · HomeVariantSwitch · components/home/HomeB.tsx 를 지운다
-  const [homeVariant, setHomeVariantRaw] = useState<"a" | "b">(() => { try { return localStorage.getItem("ddalkkak.homeVariant") === "b" ? "b" : "a"; } catch { return "a"; } });
-  const setHomeVariant = (v: "a" | "b") => { setHomeVariantRaw(v); try { localStorage.setItem("ddalkkak.homeVariant", v); } catch { /* 이번 세션만 */ } };
-  const [docStart, setDocStart] = useState<{ template?: { id: string; withAi: boolean }; prompt?: string; key: number } | undefined>();
+  const [homeVariant, setHomeVariantRaw] = useState<HomeVariant>(() => { try { return localStorage.getItem("ddalkkak.homeVariant") === "b" ? "b" : "a"; } catch { return "a"; } });
+  const setHomeVariant = (v: HomeVariant) => { setHomeVariantRaw(v); try { localStorage.setItem("ddalkkak.homeVariant", v); } catch { /* 이번 세션만 */ } };
+  const [docStart, setDocStart] = useState<{ template?: { id: string }; prompt?: string; key: number } | undefined>();
   const [uiInitialId, setUiInitialId] = useState<string | undefined>();
   /** 에디터(UI 디자인·한글·워드)는 한 번에 하나. 닫을 때는 둘 다 닫는다 */
   const setUiDesignOpen = (open: boolean) => { setUiDesignOpenRaw(open); setDocEditor(null); };
@@ -5543,6 +5614,13 @@ export default function App() {
     setWorkspace(null);
     setUiDesignOpen(false);
     setScreen(s);
+  };
+  /** 기능을 눌렀을 때 할 일(2026-12-03). 홈 기능 격자와 사이드바 새로 만들기 메뉴가 같이 쓴다 */
+  const featureHandlers: FeatureHandlers = {
+    onOpenEditor: openEditor,
+    onSearch: openSearch,
+    onOpenCardNews: () => navigate("cardnews-editor"),
+    onSoon: (label) => showToast(`${label} 기능은 아직 준비 중이에요.`),
   };
 
   /** 상단바 뒤로 가기 — 스택에 쌓인 "떠나기 직전 화면"으로 돌아간다. 스택이 비어 있으면
@@ -5661,6 +5739,7 @@ export default function App() {
         // 2026-11-20: 사이드바 정리(홈 · 내 작업 · ＋ 새로 만들기 · 고정 · 최근 하나로)는 지금 홈 · B안 공통. 두 시안은 홈 메인 화면만 다르다
         planB
         onNewEditor={openEditor}
+        featureHandlers={featureHandlers}
         recentFiles={recentFiles}
         onOpenRecentFile={openRecentFile}
         variant={isDesktop ? "docked" : "drawer"}
@@ -5689,7 +5768,7 @@ export default function App() {
         <HomeB
           recent={recentFiles.slice(0, 6)}
           onOpenEditor={(k) => openEditor(k)}
-          onOpenTemplate={(tpl, withAi) => { setDocInitialId(undefined); setUiDesignOpenRaw(false); setDocStart({ template: { id: tpl.id, withAi }, key: Date.now() }); setDocEditor(tpl.kind); }}
+          onOpenTemplate={(tpl) => { setDocInitialId(undefined); setUiDesignOpenRaw(false); setDocStart({ template: { id: tpl.id }, key: Date.now() }); setDocEditor(tpl.kind); }}
           onAskAi={(k, prompt) => { setDocInitialId(undefined); setUiDesignOpenRaw(false); setDocStart({ prompt, key: Date.now() }); setDocEditor(k); }}
           onOpenRecent={openRecentFile}
           onHelp={() => navigate("request-help")}
@@ -5699,6 +5778,7 @@ export default function App() {
       {screen === "home" && !editorOpen && !workspace && <HomeVariantSwitch value={homeVariant} onChange={setHomeVariant} />}
       {screen === "home" && homeVariant === "a" && (
         <HomeScreen
+          onSoon={(label) => showToast(`${label} 기능은 아직 준비 중이에요.`)}
           // 카드(전체 기능·대표 카테고리·바로 시작하기 캐러셀)를 눌러도 더 이상 아무
           // 화면도 열지 않는다(2026-09-18, "템플릿을 골라 주세요" 목록 화면 제거) —
           // 검색 결과에서 템플릿을 여는 openTemplate과는 다른, 이 진입로만 없앤다.
@@ -5930,6 +6010,7 @@ export default function App() {
               // 2026-11-20: 서식 채우기 화면도 같은 사이드바(홈 · 내 작업 · 새로 만들기 · 고정 · 최근)
               planB
               onNewEditor={openEditor}
+              featureHandlers={featureHandlers}
               recentFiles={recentFiles}
               onOpenRecentFile={openRecentFile}
               variant="docked"
