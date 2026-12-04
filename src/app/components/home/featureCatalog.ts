@@ -27,6 +27,7 @@ import uiDesignArt from "@/assets/home/features/ui-design.png";
  * 누르면 하는 일 — 이 저장소에 있는 것만 연결한다.
  *   editor : 그 편집기를 빈 파일로 연다(App.openEditor)
  *   search : 그 기능 이름으로 템플릿 검색 화면을 연다(전용 화면이 아직 없는 기능)
+ *   link   : 따로 운영하는 딸깍 서비스를 새 탭으로 연다(2026-12-04, PPT 검수·번역 → check.딸깍.net)
  *   content: 콘텐츠 제작 편집기(이미지 편집기 + 그 종류의 템플릿, 2026-12-04). 예전엔 카드뉴스는 입력 단계 화면, 나머지는 템플릿 검색으로 갔다
  *   soon   : "준비 중" 안내
  */
@@ -34,6 +35,7 @@ export type FeatureAction =
   | { type: "editor"; kind: Exclude<EditorKind, "layer"> }
   | { type: "search"; query: string }
   | { type: "content"; preset: ContentPreset }
+  | { type: "link"; url: string }
   | { type: "soon" };
 
 /** art: 그림 아이콘(192px 캔버스, 160px 안전 영역). 이름만 봐도 기능이 떠오르게 큰 물건 하나 + 오른쪽 아래 작은 배지 */
@@ -52,7 +54,7 @@ export const FEATURE_GROUPS: { title: string; items: Feature[] }[] = [
       { label: "DOCX", art: docxArt, hint: "워드에서 열리는 문서를 만들고 고쳐요", action: { type: "editor", kind: "word" } },
       { label: "XLSX", art: xlsxArt, hint: "엑셀에서 열리는 표를 만들고 고쳐요", action: { type: "editor", kind: "excel" } },
       { label: "PDF 서식", art: pdfFormArt, hint: "PDF를 고쳐 저장하고, 외국인 민원 양식도 채울 수 있어요", action: { type: "editor", kind: "pdf" } },
-      { label: "PPT 검수·번역", art: pptReviewArt, hint: "가지고 있는 PPT의 오타를 찾고 다른 언어로 바꿔요", action: { type: "search", query: "PPT 검수" } },
+      { label: "PPT 검수·번역", art: pptReviewArt, hint: "가지고 있는 PPT의 오타를 찾고 다른 언어로 바꿔요", action: { type: "link", url: "https://check.xn--il0b54k.net/" } },
     ],
   },
   {
@@ -92,5 +94,6 @@ export function runFeature(it: Feature, h: FeatureHandlers) {
   if (a.type === "editor") h.onOpenEditor(a.kind);
   else if (a.type === "search") h.onSearch(a.query);
   else if (a.type === "content") h.onOpenContent(a.preset);
+  else if (a.type === "link") window.open(a.url, "_blank", "noopener,noreferrer");
   else h.onSoon(it.label);
 }
