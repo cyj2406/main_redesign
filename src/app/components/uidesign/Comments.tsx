@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUp, AtSign, Check, ChevronDown, ChevronLeft, ChevronUp, Image as ImageIcon, MapPin, MoreHorizontal, RotateCcw, Smile, X } from "lucide-react";
+import { ArrowUp, AtSign, ChevronLeft, CircleCheck, Image as ImageIcon, MapPin, MoreHorizontal, Smile, X } from "lucide-react";
 
 import { showToast } from "@/app/components/common/Toast";
 import { REACTIONS, relTime, type CommentMsg } from "@/app/components/editor-shell/comments";
@@ -149,10 +149,8 @@ function DarkMenu({ items, onClose, align = "right" }: { items: { label: string;
   );
 }
 
-const EMOJI_INSERT = ["👍", "🙏", "👀", "✅", "🔥", "🎉", "😊", "🤔", "❤️", "💡", "⚠️", "👏"];
-
 /**
- * 입력창(Figma 기준) — 😊 이모지 · @ 멘션(입력 중 @ 를 치면 목록, ↑↓ Enter/Tab) · 🖼 이미지(4장·장당 2MB).
+ * 입력창(Figma 기준) — @ 멘션(입력 중 @ 를 치면 목록, ↑↓ Enter/Tab) · 🖼 이미지(4장·장당 2MB).
  * Enter 보내기 · Shift+Enter 줄바꿈 · Esc 취소. 보내지 않은 글은 onDraft 로 바깥에 남길 수 있다(답글 초안 유지).
  */
 function Composer({ placeholder, members, onSubmit, onCancel, autoFocus = true, initial = "", onDraft, leading }: {
@@ -161,13 +159,12 @@ function Composer({ placeholder, members, onSubmit, onCancel, autoFocus = true, 
 }) {
   const [text, setText] = useState(initial);
   const [images, setImages] = useState<string[]>([]);
-  const [emojiOpen, setEmojiOpen] = useState(false);
   const [mention, setMention] = useState<{ q: string; start: number } | null>(null);
   const [cursor, setCursor] = useState(0);
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => { if (autoFocus) ref.current?.focus(); }, [autoFocus]);
-  const grow = () => { const el = ref.current; if (el) { el.style.height = "auto"; el.style.height = `${Math.min(140, el.scrollHeight)}px`; } };
+  const grow = () => { const el = ref.current; if (el) { el.style.height = "auto"; el.style.height = `${Math.min(160, el.scrollHeight)}px`; } };
   useEffect(grow, [text]);
   const update = (v: string) => { setText(v); onDraft?.(v); };
 
@@ -217,8 +214,9 @@ function Composer({ placeholder, members, onSubmit, onCancel, autoFocus = true, 
             ))}
           </div>
         )}
+        {/* 2026-12-04 사용자 "댓글창 높이가 너무 좁다": 빈 상태도 두 줄(56px)부터 보이게, 길어지면 160px까지 늘어난다 */}
         <textarea
-          ref={ref} rows={1} value={text}
+          ref={ref} rows={2} value={text}
           onChange={(e) => { update(e.target.value); detectMention(e.target.value, e.target.selectionStart); }}
           onKeyDown={(e) => {
             e.stopPropagation();
@@ -234,10 +232,9 @@ function Composer({ placeholder, members, onSubmit, onCancel, autoFocus = true, 
           onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); addImages(e.clipboardData.files); } }}
           placeholder={placeholder}
           className="field-inline w-full resize-none bg-transparent block"
-          style={{ ...f, fontSize: editorType.large, lineHeight: "20px", color: "#111827", padding: "8px 12px 4px", outline: "none", maxHeight: 140 }}
+          style={{ ...f, fontSize: editorType.large, lineHeight: "20px", color: "#111827", padding: "10px 12px 6px", outline: "none", minHeight: 56, maxHeight: 160 }}
         />
         <div className="flex items-center gap-0.5" style={{ padding: "0 4px 4px" }}>
-          <IconTooltip label="이모지" side="top"><button type="button" className={iconBtn} aria-label="이모지" onClick={() => setEmojiOpen((v) => !v)}><Smile size={15} color="#64748b" /></button></IconTooltip>
           <IconTooltip label="멘션 추가 (@)" side="top"><button type="button" className={iconBtn} aria-label="멘션 추가" onClick={() => insertAtCaret(text && !/\s$/.test(text) ? " @" : "@")}><AtSign size={15} color="#64748b" /></button></IconTooltip>
           <IconTooltip label="이미지 첨부 (4장, 장당 2MB)" side="top"><button type="button" className={iconBtn} aria-label="이미지 첨부" onClick={() => fileRef.current?.click()}><ImageIcon size={15} color="#64748b" /></button></IconTooltip>
           <IconTooltip label="보내기 (Enter)" side="top"><button type="button" aria-label="보내기" disabled={!canSend} onClick={submit} className="ml-auto size-8 rounded-full flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-[#4f7bff]" style={{ background: canSend ? color.brand : "#e5e7eb" }}>
@@ -246,11 +243,6 @@ function Composer({ placeholder, members, onSubmit, onCancel, autoFocus = true, 
         </div>
       </div>
       <input ref={fileRef} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} onChange={(e) => { addImages(e.target.files); e.target.value = ""; }} />
-      {emojiOpen && (
-        <div className="absolute bottom-full left-2 mb-1 z-30 grid grid-cols-6 gap-0.5 p-2 rounded-xl bg-white" style={{ boxShadow: "0px 8px 32px rgba(0,0,0,0.14)", border: "1px solid #e5e7eb" }} onMouseLeave={() => setEmojiOpen(false)}>
-          {EMOJI_INSERT.map((em) => <button key={em} type="button" onClick={() => { insertAtCaret(em); setEmojiOpen(false); }} className="size-8 rounded-md hover:bg-[#f3f4f6]" style={{ fontSize: 16 }}>{em}</button>)}
-        </div>
-      )}
       {mention && candidates.length > 0 && (
         <div className="absolute bottom-full left-2 right-2 mb-1 z-30 rounded-xl bg-white py-1" style={{ boxShadow: "0px 8px 32px rgba(0,0,0,0.14)", border: "1px solid #e5e7eb" }} role="listbox" aria-label="멘션할 사람">
           {candidates.map((m, i) => (
@@ -366,8 +358,9 @@ export interface ThreadActions {
 }
 
 /**
- * 스레드 팝오버 — 머리: 코멘트 #n · ⋯(읽지 않음으로 표시 · 링크 복사 · 스레드 삭제) · ✓ 해결 · ✕.
- * 머리 아래 붙은 곳("Page 1 · 배달앱 모바일 메인") — Figma에는 없는 맥락 표시. 답글 초안은 닫아도 남는다.
+ * 스레드 팝오버 — 머리 한 줄: 붙은 곳(1쪽) · ✓ 해결 · ⋯(이전·다음 코멘트, 읽지 않음, 링크 복사, 삭제) · ✕.
+ * 해결은 Figma처럼 머리의 동그라미 체크 아이콘(해결되면 초록으로 채움). 순서 ✓ · ⋯ · ✕.
+ * 2026-12-04: 이모지 넣기 버튼은 뺐다(반응은 말풍선마다 따로 있고, 운영체제 이모지 입력으로 충분). 답글 초안은 닫아도 남는다.
  */
 export function ThreadPopover({ x = 0, y = 0, bounds = { w: 0, h: 0 }, thread, me, members, anchorLabel, draft, actions, embedded, nav }: {
   x?: number; y?: number; bounds?: { w: number; h: number }; thread: Thread; me: CommentAuthor; members: Member[]; anchorLabel: string; draft: string; actions: ThreadActions;
@@ -394,34 +387,38 @@ export function ThreadPopover({ x = 0, y = 0, bounds = { w: 0, h: 0 }, thread, m
       style={embedded ? f : { ...POP_STYLE, ...pos, maxHeight: 460 }}
       onPointerDown={(e) => e.stopPropagation()} role={embedded ? "region" : "dialog"} aria-label={`코멘트 ${thread.number}번`}
     >
-      <div className="relative flex items-center gap-1 shrink-0" style={embedded ? { height: 48, padding: "0 8px 0 6px" } : { padding: "12px 8px 8px 16px" }}>
+      {/* 머리(2026-12-04 사용자 "복잡해 보인다"): 한 줄로 줄였다. ‹ 목록 · 붙은 곳(1쪽) · ✓ · ⋯ · ✕.
+          뜻 없는 번호 "#3"과 둘째 줄(📍 1쪽)을 합치고, 이전·다음 화살표는 ⋯ 메뉴로 */}
+      <div className="relative flex items-center gap-1.5 shrink-0" style={{ height: 48, padding: embedded ? "0 10px 0 6px" : "0 8px 0 14px", borderBottom: "1px solid #f1f5f9" }}>
         {embedded && <IconTooltip label="목록으로 (Esc)"><button type="button" className={iconBtn} aria-label="코멘트 목록으로" onClick={actions.onClose}><ChevronLeft size={18} color="#475569" /></button></IconTooltip>}
-        <span style={{ fontSize: editorType.large, fontWeight: 700, color: "#111827" }}>코멘트 <span style={{ color: "#94a3b8", fontWeight: 600 }}>#{thread.number}</span></span>
-        {thread.resolved && <span style={{ fontSize: editorType.caption, fontWeight: 700, color: EDITOR_ACCENT, marginLeft: 4 }}>해결됨</span>}
-        <div className="ml-auto flex items-center relative">
-          {nav && (
-            <>
-              <IconTooltip label="이전 코멘트"><button type="button" className={iconBtn} aria-label="이전 코멘트" disabled={!nav.onPrev} onClick={nav.onPrev}><ChevronUp size={16} color="#475569" /></button></IconTooltip>
-              <IconTooltip label="다음 코멘트"><button type="button" className={iconBtn} aria-label="다음 코멘트" disabled={!nav.onNext} onClick={nav.onNext}><ChevronDown size={16} color="#475569" /></button></IconTooltip>
-              <span aria-hidden className="w-px h-4 mx-1" style={{ background: "#e2e8f0" }} />
-            </>
-          )}
-          <IconTooltip label="읽지 않음 · 링크 복사 · 삭제"><button type="button" className={iconBtn} aria-label="코멘트 메뉴" aria-expanded={menu} onClick={() => setMenu((v) => !v)} style={{ background: menu ? "#eef2ff" : undefined }}><MoreHorizontal size={16} color="#475569" /></button></IconTooltip>
-          <IconTooltip label={thread.resolved ? "다시 열기" : "해결로 표시"}><button type="button" className={iconBtn} aria-label={thread.resolved ? "다시 열기" : "해결로 표시"} onClick={() => actions.onResolve(!thread.resolved)}>
-            {thread.resolved ? <RotateCcw size={15} color="#475569" /> : <Check size={16} color={EDITOR_ACCENT} strokeWidth={2.4} />}
-          </button></IconTooltip>
-          {!embedded && <IconTooltip label="닫기 (Esc)"><button type="button" className={iconBtn} aria-label="닫기" onClick={actions.onClose}><X size={16} color="#475569" /></button></IconTooltip>}
+        <span className="min-w-0 flex-1 flex items-center gap-1.5">
+          <MapPin size={14} color="#64748b" className="shrink-0" aria-hidden />
+          <span className="truncate" style={{ fontSize: editorType.large, fontWeight: 700, color: "#111827" }}>{anchorLabel}</span>
+        </span>
+        {/* 해결(2026-12-04 최종, 사용자 "위로, 그냥 아이콘"): 머리의 글자 없는 동그라미 체크. 순서 ✓ · ⋯ · ✕(Google Docs, Notion처럼 ⋯ 메뉴는 늘 마지막 동작 자리)
+            회색 테두리, 올리면 초록, 해결된 스레드는 초록으로 채운다. 이름은 툴팁이 알려 준다 */}
+        <IconTooltip label={thread.resolved ? "다시 열기" : "해결로 표시"}>
+          <button type="button" className={`${iconBtn} group/resolve`} aria-label={thread.resolved ? "다시 열기" : "해결로 표시"} aria-pressed={thread.resolved} onClick={() => actions.onResolve(!thread.resolved)}>
+            {thread.resolved
+              ? <CircleCheck size={19} color="#fff" fill={EDITOR_ACCENT} strokeWidth={2} />
+              : <CircleCheck size={19} strokeWidth={1.8} className="text-[#64748b] group-hover/resolve:text-[#059669]" />}
+          </button>
+        </IconTooltip>
+        <div className="relative shrink-0">
+          <IconTooltip label="더 보기"><button type="button" className={iconBtn} aria-label="코멘트 메뉴" aria-expanded={menu} onClick={() => setMenu((v) => !v)} style={{ background: menu ? "#eef2ff" : undefined }}><MoreHorizontal size={16} color="#475569" /></button></IconTooltip>
           {menu && <DarkMenu onClose={() => setMenu(false)} items={[
+            ...(nav ? [
+              { label: "이전 코멘트", onClick: () => nav.onPrev?.(), disabled: !nav.onPrev, hint: "첫 코멘트예요" },
+              { label: "다음 코멘트", onClick: () => nav.onNext?.(), disabled: !nav.onNext, hint: "마지막 코멘트예요" },
+            ] : []),
             { label: "읽지 않음으로 표시", onClick: actions.onMarkUnread },
             { label: "링크 복사", onClick: actions.onCopyLink },
             { label: "코멘트 삭제", danger: true, onClick: actions.onDelete, disabled: !canDelete, hint: "첫 코멘트 작성자만 삭제할 수 있어요" },
           ]} />}
         </div>
+        {!embedded && <IconTooltip label="닫기 (Esc)"><button type="button" className={iconBtn} aria-label="닫기" onClick={actions.onClose}><X size={16} color="#475569" /></button></IconTooltip>}
       </div>
-      <p className="flex items-center gap-1 truncate shrink-0" style={{ fontSize: editorType.caption, color: "#64748b", padding: embedded ? "0 16px 10px 42px" : "0 16px 8px", borderBottom: "1px solid #f1f5f9" }}>
-        <MapPin size={11} className="shrink-0" />{anchorLabel}
-      </p>
-      <div ref={listRef} className={`overflow-y-auto ui-scroll${embedded ? " flex-1 min-h-0" : ""}`} style={{ padding: "2px 0" }}>
+      <div ref={listRef} className={`overflow-y-auto ui-scroll${embedded ? " flex-1 min-h-0" : ""}`} style={{ padding: "6px 0" }}>
         {thread.messages.map((m, i) => (
           <MessageItem
             key={m.id} m={m} me={me} members={members} isFirst={i === 0}

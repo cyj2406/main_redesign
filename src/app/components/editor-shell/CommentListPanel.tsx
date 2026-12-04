@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Check, CheckCheck, Eye, EyeOff, ListFilter, MessageCircle, Search } from "lucide-react";
+import { Check, CircleCheck, Eye, EyeOff, ListFilter, MessageCircle, Search } from "lucide-react";
 
 import { ProfileAvatar } from "@/app/components/mypage/ProfileAvatar";
 import { color, f, editorType } from "@/app/styleTokens";
@@ -111,7 +111,7 @@ export function CommentListPanel<T extends CommentThreadBase>({
         <span style={{ fontSize: editorType.large, fontWeight: 700, color: "#111827" }}>코멘트</span>
         <div className="ml-auto flex items-center">
           <IconTooltip label="모두 읽음으로 표시"><button type="button" className={iconBtn} aria-label="모두 읽음으로 표시" disabled={unreadCount === 0} onClick={onMarkAllRead}>
-            <CheckCheck size={15} color="#475569" />
+            <CircleCheck size={16} color="#475569" strokeWidth={1.8} />
           </button></IconTooltip>
           {onToggleHidden && (
             <IconTooltip label={hidden ? `${surface}에 코멘트 보이기` : `${surface}에서 코멘트 숨기기`}><button type="button" className={iconBtn} aria-pressed={hidden} aria-label={hidden ? `${surface}에 코멘트 보이기` : `${surface}에서 코멘트 숨기기`} onClick={onToggleHidden}>
@@ -123,13 +123,14 @@ export function CommentListPanel<T extends CommentThreadBase>({
       {hidden && (
         <p className="shrink-0" style={{ fontSize: editorType.caption, color: "#92400e", background: "#fffbeb", padding: "8px 16px" }}>{hiddenNote ?? `${surface}에서 숨김 중. 코멘트 모드에서는 보여요`}</p>
       )}
-      <div className="shrink-0 flex items-center gap-2" style={{ padding: "12px 12px 12px" }}>
-        <label className="field-pill flex-1 min-w-0 flex items-center gap-2 rounded-lg px-3 h-8 border border-transparent" style={{ background: "#f5f5f5" }}>
-          <Search size={13} color="#9ca3af" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} placeholder="코멘트나 작성자 검색" className="field-inline flex-1 min-w-0 bg-transparent outline-none" style={{ fontSize: editorType.label, color: "#111827" }} />
+      <div className="shrink-0 flex items-center gap-2" style={{ padding: "12px 12px 8px" }}>
+        {/* 2026-12-04 사용자 "템플릿 검색과 색이 다르다, 누래 보인다": #f5f5f5(무채 회색)를 템플릿 검색과 같은 #f3f4f6, 높이 40, 아이콘 14 #94a3b8, 글자 body로 맞췄다 */}
+        <label className="field-pill flex-1 min-w-0 flex items-center gap-2 rounded-lg px-3 h-10 border border-transparent" style={{ background: "#f3f4f6" }}>
+          <Search size={14} color="#94a3b8" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} placeholder="코멘트나 작성자 검색" aria-label="코멘트나 작성자 검색" className="field-inline flex-1 min-w-0 bg-transparent outline-none" style={{ fontSize: editorType.body, color: "#111827" }} />
         </label>
         <div ref={filterRef} className="relative">
-          <IconTooltip label="필터"><button type="button" aria-label={`필터${activeFilters ? ` (${activeFilters}개 켜짐)` : ""}`} aria-expanded={filterOpen} onClick={() => setFilterOpen((v) => !v)} className="relative size-8 flex items-center justify-center rounded-lg hover:bg-black/[0.05] outline-none focus-visible:ring-2 focus-visible:ring-[#4f7bff]" style={{ background: activeFilters ? color.surface.accent : undefined }}>
+          <IconTooltip label="필터"><button type="button" aria-label={`필터${activeFilters ? ` (${activeFilters}개 켜짐)` : ""}`} aria-expanded={filterOpen} onClick={() => setFilterOpen((v) => !v)} className="relative size-10 flex items-center justify-center rounded-lg hover:bg-black/[0.05] outline-none focus-visible:ring-2 focus-visible:ring-[#4f7bff]" style={{ background: activeFilters ? color.surface.accent : undefined }}>
             <ListFilter size={15} color={activeFilters ? color.brand : "#475569"} />
             {activeFilters > 0 && <span className="absolute -top-0.5 -right-0.5 size-4 rounded-full flex items-center justify-center" style={{ background: color.brand, color: "#fff", fontSize: 9.5, fontWeight: 700 }}>{activeFilters}</span>}
           </button></IconTooltip>

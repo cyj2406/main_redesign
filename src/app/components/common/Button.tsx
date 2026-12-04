@@ -25,7 +25,7 @@ import { color, controlHeight, f, motion, radius } from "@/app/styleTokens";
  */
 
 export type ButtonVariant = "primary" | "dark" | "secondary";
-export type ButtonSize = "md" | "lg";
+export type ButtonSize = "sm" | "md" | "lg";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -95,13 +95,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         justifyContent: "center",
         gap: 8,
         height,
-        padding: "0 20px",
-        borderRadius: pill ? radius.full : radius.control,
+        padding: size === "sm" ? "0 12px" : "0 20px",
+        borderRadius: pill ? radius.full : size === "sm" ? 10 : radius.control,
         border: tone.border ? `1px solid ${tone.border}` : "none",
         background: bg,
         color: tone.text,
-        fontWeight: 700,
-        fontSize: size === "lg" ? 14 : 13.5,
+        fontWeight: size === "sm" ? 600 : 700,
+        fontSize: size === "lg" ? 14 : size === "sm" ? 13 : 13.5,
         letterSpacing: "-0.3px",
         cursor: isDisabled ? "default" : "pointer",
         transition: `background-color ${motion.fast}, border-color ${motion.fast}`,

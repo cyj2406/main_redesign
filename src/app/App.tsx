@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useMemo, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { MoreHorizontal, ChevronRight as ChevronRightIcon, Sparkles as SparklesIcon, HelpCircle, Settings as SettingsIcon, UserRound, Users, Mail, LogOut, Palette, Bell, Building2, Plug, Brain, Coins, CreditCard, Monitor, Sun, Moon, FileText, FileVideo, FileSpreadsheet, FileType2, Compass, Image as ImageIcon, X as XIcon, Play, Volume2, Maximize2, Minimize2, BookOpen, Search, Plus, Upload, Check } from "lucide-react";
+import { MoreHorizontal, ChevronRight as ChevronRightIcon, Sparkles as SparklesIcon, HelpCircle, Settings as SettingsIcon, UserRound, Users, Mail, LogOut, Palette, Bell, Building2, Plug, Brain, Coins, CreditCard, Monitor, Sun, Moon, FileText, FileVideo, FileSpreadsheet, FileType2, Compass, Image as ImageIcon, X as XIcon, Play, Volume2, Maximize2, Minimize2, BookOpen, Search, Plus, Upload, Check, Info } from "lucide-react";
 
 // ── 공통 에셋 ──────────────────────────────────────────────────────────────────
 import svgPaths from "@/imports/새대화딸깍/svg-yz49hawimu";
@@ -21,10 +21,14 @@ import {
   FILE_TYPE_META, fileNameFor, resolveFileType,
   type ViewerFileType,
 } from "@/app/components/viewer/viewerChrome";
+import { useAiConnection } from "@/app/state/aiConnection";
+import { WikiScreen } from "@/app/components/wiki/WikiScreen";
 import { StarterHome } from "@/app/components/onboarding/StarterHome";
 import { MobileEditorNotice } from "@/app/components/viewer/MobileEditorNotice";
 import { ScrollableChips } from "@/app/components/common/ScrollableChips";
 import { Button } from "@/app/components/common/Button";
+import { APP_COMMIT, APP_VERSION, AppInfoSettings } from "@/app/components/settings/AppInfoSettings";
+import { DesktopNotifSettings } from "@/app/components/settings/DesktopNotifSettings";
 import { ToastHost, showToast } from "@/app/components/common/Toast";
 import { IconButton } from "@/app/components/common/IconButton";
 import { useFocusTrap } from "@/app/components/common/useFocusTrap";
@@ -71,7 +75,7 @@ import { useProfile } from "@/app/state/profile";
 
 
 // ─── 타입 ──────────────────────────────────────────────────────────────────────
-type Screen = "home" | "templates" | "cardnews-editor" | "image-ai" | "landing-ai" | "forms-ai" | "forms-fill" | "docs-ai" | "audio-ai" | "ppt-ai" | "video-ai" | "favorites" | "mywork" | "notifications-all" | "search" | "request-help" | "pricing" | "subscription-complete" | "mypage";
+type Screen = "home" | "templates" | "cardnews-editor" | "image-ai" | "landing-ai" | "forms-ai" | "forms-fill" | "docs-ai" | "audio-ai" | "ppt-ai" | "video-ai" | "favorites" | "mywork" | "notifications-all" | "search" | "request-help" | "pricing" | "subscription-complete" | "mypage" | "wiki";
 export type WorkspaceCategory = "docs" | "ppt" | "video" | "landing" | "image" | "detail";
 const WS_LABEL: Record<WorkspaceCategory, string> = { docs: "문서", ppt: "PPT", video: "영상", landing: "랜딩페이지", image: "이미지", detail: "상세페이지" };
 const WS_COLOR: Record<WorkspaceCategory, string> = { docs: "#3B82F6", ppt: "#8B5CF6", video: "#EF4444", landing: "#22C55E", image: "#F59E0B", detail: "#EC4899" };
@@ -368,7 +372,7 @@ const memorySummary: MemorySummarySection[] = [
  */
 const FOOTER_MUTED = "#9ca3af";
 
-export type SettingsTab = "화면 설정" | "알림" | "메모리" | "회사 정보" | "조직·사내 공유" | "AI 연결" | "크레딧" | "구독 및 결제";
+export type SettingsTab = "화면 설정" | "알림" | "메모리" | "회사 정보" | "조직·사내 공유" | "AI 연결" | "크레딧" | "구독 및 결제" | "앱 정보";
 type MemoryFilter = "전체" | "사실" | "요약";
 
 // 설정 콘텐츠의 공통 섹션 헤더(제목 → 설명 → 컨트롤 순서를 모든 탭에서 동일하게 유지).
@@ -452,7 +456,8 @@ function SettingsModal({ initialTab, onClose, onOpenTopUp, onOpenPlanChange }: {
   const [addingFact, setAddingFact] = useState(false);
 
   // 2026-11-27: 딸깍 데스크톱 설정 구성 반영(회사 정보 · 조직·사내 공유 · AI 연결). AI 연결이 예전 "AI 모델" 탭 자리를 대신한다.
-  const tabs: SettingsTab[] = ["화면 설정", "알림", "메모리", "회사 정보", "조직·사내 공유", "AI 연결", "크레딧", "구독 및 결제"];
+  const tabs: SettingsTab[] = ["화면 설정", "알림", "메모리", "회사 정보", "조직·사내 공유", "AI 연결", "크레딧", "구독 및 결제", "앱 정보"];
+  // 2026-12-04: 앱 버전, 업데이트 확인, 로그 폴더는 AI 연결에서 빼 맨 아래 "앱 정보" 탭으로.
 
   const memq = memQuery.trim();
   const visibleFacts = memFilter === "요약" ? [] : facts.filter((it) => !memq || it.text.includes(memq));
@@ -496,6 +501,7 @@ function SettingsModal({ initialTab, onClose, onOpenTopUp, onOpenPlanChange }: {
     "AI 연결": <Plug size={20} strokeWidth={1.7} />,
     "크레딧": <Coins size={20} strokeWidth={1.7} />,
     "구독 및 결제": <CreditCard size={20} strokeWidth={1.7} />,
+    "앱 정보": <Info size={20} strokeWidth={1.7} />,
   };
 
   const themeCards = [
@@ -744,16 +750,16 @@ function SettingsModal({ initialTab, onClose, onOpenTopUp, onOpenPlanChange }: {
           {tab === "알림" && (
             <div className="flex flex-col gap-4">
               <SettingsSectionHead
-                title="실시간 알림 제어"
-                desc="딸깍는 창이 활성 상태가 아닐 때만 완료 알림을 보냅니다. 장시간 작업에 특히 유용하여 다른 작업을 하다가 완료 알림을 받을 수 있습니다."
+                title="작업 알림"
+                desc="딸깍 창을 보고 있지 않을 때 작업이 끝나거나 오류가 나거나 확인이 필요하면 알려 드려요."
               />
               {/* 설정 항목 카드 — 왼쪽 설정명·보조 설명 / 오른쪽 토글 */}
               <div className="bg-white border border-[#e2e8f0] rounded-[16px] px-4 py-4 flex items-start justify-between gap-4"
                 style={{ boxShadow: "0px 1px 3px rgba(0,0,0,0.05)" }}>
                 <div className="min-w-0">
-                  <p style={{ ...f, fontWeight: 600, fontSize: 14, color: "#0a0a0a", letterSpacing: "-0.3px" }}>작업 완료 알림</p>
+                  <p style={{ ...f, fontWeight: 600, fontSize: 14, color: "#0a0a0a", letterSpacing: "-0.3px" }}>작업 알림 받기</p>
                   <p style={{ ...f, fontWeight: 400, fontSize: 13, color: "#9ca3af", letterSpacing: "-0.2px", lineHeight: 1.6, marginTop: 4 }}>
-                    이미지·문서·랜딩페이지 등 생성 작업이 끝나면 알려드립니다.
+                    오래 걸리는 작업도 다른 일을 하면서 기다릴 수 있어요.
                   </p>
                 </div>
                 {/* toggle — 켤 때 권한이 아직 없으면 브라우저 권한 요청이 바로 이어진다(별도 버튼 없음).
@@ -762,7 +768,7 @@ function SettingsModal({ initialTab, onClose, onOpenTopUp, onOpenPlanChange }: {
                   type="button"
                   role="switch"
                   aria-checked={notifEnabled}
-                  aria-label="작업 완료 알림"
+                  aria-label="작업 알림 받기"
                   aria-busy={notifRequesting}
                   disabled={notifRequesting || notifPerm === "unsupported"}
                   onClick={toggleNotif}
@@ -786,6 +792,8 @@ function SettingsModal({ initialTab, onClose, onOpenTopUp, onOpenPlanChange }: {
                   이 브라우저는 알림을 지원하지 않아요.
                 </p>
               )}
+              {/* 2026-12-04 운영체제 허용 안내와 테스트 알림(토글은 위 하나로 합침) */}
+              <DesktopNotifSettings enabled={notifEnabled} hint={notifPerm !== "denied"} />
             </div>
           )}
 
@@ -947,6 +955,8 @@ function SettingsModal({ initialTab, onClose, onOpenTopUp, onOpenPlanChange }: {
           {tab === "구독 및 결제" && (
             <SettingsBillingTab onChangePlan={() => { onClose(); onOpenPlanChange(); }} />
           )}
+
+          {tab === "앱 정보" && <AppInfoSettings />}
           </div>
           </div>
         </div>
@@ -963,11 +973,11 @@ function SettingsModal({ initialTab, onClose, onOpenTopUp, onOpenPlanChange }: {
         >
           <img alt="딸깍.net" className="h-3.5 w-auto object-contain grayscale opacity-40" src={imgImageNet} />
           <span className="font-mono rounded-[6px] px-1.5 py-0.5 bg-[#f1f5f9]"
-            style={{ fontSize: 12, lineHeight: 1.4, color: FOOTER_MUTED }}>v0.3.24</span>
+            style={{ fontSize: 12, lineHeight: 1.4, color: FOOTER_MUTED }}>v{APP_VERSION}</span>
           <span className="font-mono rounded-[6px] px-1.5 py-0.5 bg-[#f1f5f9]"
-            style={{ fontSize: 12, lineHeight: 1.4, color: FOOTER_MUTED }}>fb7fcbdff</span>
+            style={{ fontSize: 12, lineHeight: 1.4, color: FOOTER_MUTED }}>{APP_COMMIT}</span>
           <span className="hidden wide:inline" style={{ ...f, fontWeight: 400, fontSize: 12, color: FOOTER_MUTED }}>
-            Build: 2026. 11. 26. 오전 10:37
+            Build: 2026. 12. 04. 오전 12:15
           </span>
         </div>
       </div>
@@ -1225,6 +1235,8 @@ function SidebarDrawer({ open, onClose, currentScreen, onNavigate, onSettingsOpe
               { s: "home" as Screen, icon: <IconHome />, label: "홈" },
               { s: "mywork" as Screen, icon: <IconWork />, label: "내 작업" },
               ...(planB ? [] : [{ s: "favorites" as Screen, icon: <IconStar />, label: "즐겨찾기" }]),
+              // 2026-12-04 회사 위키(개발 서버 /workspace/wiki 기능 그대로, docs/design-system.md "회사 위키")
+              { s: "wiki" as Screen, icon: <BookOpen size={20} strokeWidth={1.67} />, label: "회사 위키" },
             ].map(({ s, icon, label }) => (
               <button key={s} onClick={() => nav(s)}
                 aria-current={active(s) ? "page" : undefined}
@@ -1418,8 +1430,22 @@ function SidebarDrawer({ open, onClose, currentScreen, onNavigate, onSettingsOpe
 
 // 프로필 메뉴는 components/account/ProfileMenuButton.tsx (에디터 공통 헤더와 같이 쓴다).
 
-function TopBar({ onMenuOpen, onBack, showBack, onBellClick, bellRef, brand = true, profileMenu }: {
+/** 상단 AI 연결 끊김 표시(2026-12-04, docs/design-system.md "AI 연결 끊김 알리기"). 평소에는 아무것도 그리지 않는다 */
+function AiLostPill({ onClick }: { onClick?: () => void }) {
+  const conn = useAiConnection();
+  if (conn.connected.codex || conn.connected.claude) return null;
+  return (
+    <button type="button" onClick={onClick} className="h-9 px-3 rounded-full inline-flex items-center gap-1.5 hover:bg-[#fef3c7] outline-none focus-visible:ring-2 focus-visible:ring-[#4f7bff]"
+      style={{ ...f, fontSize: 13, fontWeight: 600, color: "#92400e", background: "#fffbeb", border: "1px solid #fde68a" }}>
+      <span aria-hidden className="size-1.5 rounded-full" style={{ background: "#f59e0b" }} />AI 연결 끊김
+    </button>
+  );
+}
+
+function TopBar({ onMenuOpen, onBack, showBack, onBellClick, bellRef, brand = true, profileMenu, onAiLost }: {
   onMenuOpen: () => void; onBack?: () => void; showBack?: boolean;
+  /** 연결된 AI가 하나도 없을 때만 알림 옆에 "AI 연결 끊김"(2026-12-04). 누르면 설정 › AI 연결 */
+  onAiLost?: () => void;
   onBellClick?: () => void;
   bellRef?: React.RefObject<HTMLButtonElement | null>;
   /**
@@ -1446,6 +1472,7 @@ function TopBar({ onMenuOpen, onBack, showBack, onBellClick, bellRef, brand = tr
         {brand && <img alt="딸깍.net" className="h-[22px] w-auto object-contain" src={imgImageNet} />}
       </div>
       <div className="flex items-center gap-2">
+        <AiLostPill onClick={onAiLost} />
         <IconButton ref={bellRef} onClick={onBellClick} shape="circle" aria-label="알림" className="relative size-11 flex items-center justify-center">
           <IconBell size={22} />
           <div aria-hidden className="absolute top-[9px] left-[25px] bg-[#2b7fff] rounded-full size-2 ring-2 ring-[#f8fafc]" />
@@ -5743,6 +5770,7 @@ export default function App() {
         onBellClick={() => setNotifOpen((v) => !v)}
         bellRef={bellRef}
         profileMenu={profileMenu}
+        onAiLost={() => openSettingsAt("AI 연결")}
       />
       {screen === "home" && (
         <HomeScreen
@@ -5863,6 +5891,7 @@ export default function App() {
         />
       )}
       {screen === "favorites" && <FavoritesScreen />}
+      {screen === "wiki" && <WikiScreen onCompanyAdmin={() => showToast("회사 관리는 준비 중이에요.")} />}
       {/* 내 작업(2026-11-20 다시 정리): 편집기 파일 + 대화 한 목록, 종류 칩, 고정 · 정렬 — components/mywork/MyWorkScreen.tsx. 예전 MyWorkScreen(대화만)은 아래에 남아 있다 */}
       {screen === "mywork" && <MyWorkList chats={(() => { const co = readChatOverrides(); return myWorkItems.filter((x) => !co.hidden.includes(x.title)).map((x) => ({ title: co.renamed[x.title] ?? x.title, orig: x.title, date: x.date })); })()} onOpenFile={openRecentFile} onGoHome={() => navigate("home")} />}
       {/* 태블릿(768~1199px)에서는 HomeScreen 이 스크롤 흐름 끝에서 직접 렌더한다. */}
