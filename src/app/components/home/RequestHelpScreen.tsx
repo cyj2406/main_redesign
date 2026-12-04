@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronDown, FileText, HelpCircle, Link2, Paperclip, RotateCcw, X } from "lucide-react";
 import { color, f, fieldOverflow, pageContainerWidth, SUBTITLE_COLOR, typography } from "@/app/styleTokens";
-import { TASK_GROUPS, getTaskById, templateKey, visibleTasksOf, type Task, type TaskTemplate } from "@/app/data/tasks";
+import { getTaskById, templateKey, type Task, type TaskTemplate } from "@/app/data/tasks";
+import { ToolIcon, type ToolIconId } from "@/app/components/common/ToolIcon";
 import { rankTemplatesForTopic } from "@/app/data/templateRanking";
 import { clampNumberField, formatForTask, formatSummary, optionText, resolveFormat, type FormatField } from "@/app/data/requestCards";
 import { isTemplatePreviewMode, previewSamplesFor } from "@/app/data/templatePreviewSamples";
@@ -19,7 +20,40 @@ const DRAFT_KEY = "ddalkkak.requestHelp.draft";
 
 /** 요청 작성 도우미에서만 고를 수 없는 작업 — 홈 등 다른 목록에는 그대로 남는다. */
 const EXCLUDED_TASK_IDS = new Set(["typo", "formfill"]); // formfill: 서식 채우기 화면이 따로 있다
-const helperTasksOf = (g: (typeof TASK_GROUPS)[number]) => visibleTasksOf(g).filter((t) => !EXCLUDED_TASK_IDS.has(t.id));
+
+/**
+ * "만들 작업" 목록(2026-12-04) — 홈 기능 격자(featureCatalog)와 같은 세 묶음, 같은 이름, 같은 아이콘(ToolIcon, 사이드 "최근"과 같음).
+ * 예전엔 TASK_GROUPS(이미지 · 문서 · 발표자료 · 표·데이터 · 영상 · 웹페이지)를 그대로 보여 줬다.
+ * 고른 값은 그대로 작업 id(taskId)라서 템플릿 추천, 형식 질문, 워크스페이스 연결은 바뀌지 않는다.
+ * PPT 검수·번역은 가지고 있는 PPT를 고치는 별도 서비스(check.딸깍.net)라 여기서 만들 작업이 아니다.
+ */
+interface HelperItem { taskId: string; label: string; icon: ToolIconId }
+const HELPER_GROUPS: { id: string; name: string; items: HelperItem[] }[] = [
+  { id: "office", name: "오피스 스위트", items: [
+    { taskId: "ppt", label: "PPTX", icon: "pptx" },
+    { taskId: "hangul", label: "HWP", icon: "hwp" },
+    { taskId: "word", label: "DOCX", icon: "docx" },
+    { taskId: "excel", label: "XLSX", icon: "xlsx" },
+    { taskId: "visa", label: "PDF 서식", icon: "pdf" },
+  ] },
+  { id: "content", name: "콘텐츠 제작", items: [
+    { taskId: "photo", label: "이미지", icon: "image" },
+    { taskId: "cardnews", label: "카드뉴스", icon: "card-news" },
+    { taskId: "product", label: "상세페이지", icon: "detail-page" },
+    { taskId: "shortform", label: "영상", icon: "video" },
+    { taskId: "webppt", label: "웹 슬라이드", icon: "web-slide" },
+    { taskId: "appintro", label: "랜딩페이지", icon: "landing-page" },
+  ] },
+  { id: "studio", name: "디자인 스튜디오", items: [
+    { taskId: "retouch", label: "Photo", icon: "photo" },
+    { taskId: "colorgrade", label: "Color", icon: "color" },
+    { taskId: "vectorart", label: "Illustration", icon: "illustration" },
+    { taskId: "leaflet", label: "Layout", icon: "layout" },
+    { taskId: "uidesign", label: "UI Design", icon: "ui-design" },
+  ] },
+];
+const HELPER_ITEMS = HELPER_GROUPS.flatMap((g) => g.items);
+const helperItemOf = (taskId: string | null) => (taskId ? HELPER_ITEMS.find((x) => x.taskId === taskId) : undefined);
 
 /** 주제가 이보다 짧으면 "조금 더 자세히" 힌트를 보여 준다(업종·문서 종류를 주제에서 추론하므로) */
 const TOPIC_HINT_UNDER = 8;
@@ -48,7 +82,7 @@ function loadDraft(): Draft {
     if (!raw) return EMPTY_DRAFT;
     const parsed = JSON.parse(raw);
     return {
-      taskId: typeof parsed.taskId === "string" && !EXCLUDED_TASK_IDS.has(parsed.taskId) ? parsed.taskId : null,
+      taskId: typeof parsed.taskId === "string" && helperItemOf(parsed.taskId) ? parsed.taskId : null,
       topic: typeof parsed.topic === "string" ? oneLine(parsed.topic) : "",
       format: parsed.format && typeof parsed.format === "object"
         ? Object.fromEntries(Object.entries(parsed.format).filter((e): e is [string, string] => typeof e[1] === "string"))
@@ -101,7 +135,7 @@ export interface RequestHandoff {
  */
 function buildRequestText(task: Task | undefined, template: TaskTemplate | undefined, d: Draft): string {
   const lines: (string | null)[] = [
-    `${task ? task.label : "작업"} 작업을 부탁드려요.`,
+    `${task ? helperItemOf(task.id)?.label ?? task.label : "작업"} 작업을 부탁드려요.`,
     template ? `템플릿: ${template.title}` : "템플릿: 빈 템플릿",
     "",
     `주제: ${oneLine(d.topic).trim()}`,
@@ -156,14 +190,10 @@ function TaskSelectField({
   const [open, setOpen] = useState(false);
   const [groupFilter, setGroupFilter] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const selectedTask = taskId ? getTaskById(taskId) : undefined;
-
-  const groups = useMemo(
-    () => TASK_GROUPS.map((g) => ({ group: g, tasks: helperTasksOf(g) })).filter((x) => x.tasks.some((t) => t.status !== "soon")),
-    [],
-  );
-  const shownGroups = groupFilter ? groups.filter((x) => x.group.id === groupFilter) : groups;
-  const selectableIds = shownGroups.flatMap((x) => x.tasks.filter((t) => t.status !== "soon").map((t) => t.id));
+  const selectedTask = helperItemOf(taskId);
+  const groups = HELPER_GROUPS;
+  const shownGroups = groupFilter ? groups.filter((g) => g.id === groupFilter) : groups;
+  const selectableIds = shownGroups.flatMap((g) => g.items.map((t) => t.taskId));
 
   useEffect(() => {
     if (!open) return;
@@ -184,24 +214,24 @@ function TaskSelectField({
     document.getElementById(`task-option-${selectableIds[nextPos]}`)?.focus();
   };
 
-  const renderOption = (task: Task) => {
-    const isSelected = taskId === task.id;
+  const renderOption = (task: HelperItem) => {
+    const isSelected = taskId === task.taskId;
     return (
       <button
-        key={task.id}
-        id={`task-option-${task.id}`}
+        key={task.taskId}
+        id={`task-option-${task.taskId}`}
         type="button"
         role="option"
         aria-selected={isSelected}
-        onClick={() => { onSelect(task.id); setOpen(false); triggerRef.current?.focus(); }}
+        onClick={() => { onSelect(task.taskId); setOpen(false); triggerRef.current?.focus(); }}
         onKeyDown={(e) => {
-          if (e.key === "ArrowDown") { e.preventDefault(); moveFocus(task.id, 1); }
-          if (e.key === "ArrowUp") { e.preventDefault(); moveFocus(task.id, -1); }
+          if (e.key === "ArrowDown") { e.preventDefault(); moveFocus(task.taskId, 1); }
+          if (e.key === "ArrowUp") { e.preventDefault(); moveFocus(task.taskId, -1); }
         }}
         className="w-full flex items-center gap-2.5 text-left outline-none transition-colors hover:bg-[#f8fafc] focus-visible:bg-[#f1f5f9]"
         style={{ padding: "9px 14px", background: isSelected ? color.surface.accent : undefined, }}
       >
-        <task.icon size={16} color={isSelected ? color.brand : "#64748b"} className="shrink-0" aria-hidden />
+        <span className="shrink-0" style={{ color: isSelected ? color.brand : "#64748b" }}><ToolIcon id={task.icon} size={18} /></span>
         <span style={{ ...f, fontWeight: isSelected ? 700 : 500, fontSize: 13.5, color: "#0a0a0a" }}>{task.label}</span>
         <span className="flex-1" />
         {isSelected && <Check size={14} color={color.brand} strokeWidth={3} aria-hidden />}
@@ -233,7 +263,7 @@ function TaskSelectField({
   if (native) {
     return (
       <div className="relative">
-        {selectedTask && <selectedTask.icon size={17} color={color.brand} className="absolute pointer-events-none" style={{ left: 14, top: "50%", transform: "translateY(-50%)" }} aria-hidden />}
+        {selectedTask && <span className="absolute pointer-events-none" style={{ left: 14, top: "50%", transform: "translateY(-50%)", color: color.brand }}><ToolIcon id={selectedTask.icon} size={18} /></span>}
         <select
           ref={triggerRef as React.RefObject<HTMLSelectElement>}
           aria-label="만들 작업"
@@ -248,9 +278,9 @@ function TaskSelectField({
           }}
         >
           <option value="" disabled>만들 작업을 선택해 주세요</option>
-          {groups.map(({ group, tasks }) => (
-            <optgroup key={group.id} label={group.name}>
-              {tasks.filter((t) => t.status !== "soon").map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          {groups.map((g) => (
+            <optgroup key={g.id} label={g.name}>
+              {g.items.map((t) => <option key={t.taskId} value={t.taskId}>{t.label}</option>)}
             </optgroup>
           ))}
         </select>
@@ -274,7 +304,7 @@ function TaskSelectField({
       >
         {selectedTask ? (
           <>
-            <selectedTask.icon size={17} color={color.brand} className="shrink-0" aria-hidden />
+            <span className="shrink-0" style={{ color: color.brand }}><ToolIcon id={selectedTask.icon} size={18} /></span>
             <span className="flex-1 min-w-0 truncate text-left" style={SELECT_VALUE_STYLE}>
               {selectedTask.label}
             </span>
@@ -294,13 +324,13 @@ function TaskSelectField({
         >
           <div role="group" aria-label="카테고리" className="flex gap-1.5 overflow-x-auto shrink-0" style={{ padding: "10px 12px", borderBottom: "1px solid #f1f5f9", scrollbarWidth: "none" }}>
             {chip(null, "전체")}
-            {groups.map(({ group }) => chip(group.id, group.name))}
+            {groups.map((g) => chip(g.id, g.name))}
           </div>
           <div role="listbox" aria-label="만들 작업 선택" className="overflow-y-auto">
-            {shownGroups.map(({ group, tasks }) => (
-              <div key={group.id}>
-                <p style={{ ...f, fontWeight: 700, fontSize: 11, color: "#94a3b8", padding: "8px 14px 4px" }}>{group.name}</p>
-                {tasks.filter((t) => t.status !== "soon").map(renderOption)}
+            {shownGroups.map((g) => (
+              <div key={g.id}>
+                <p style={{ ...f, fontWeight: 700, fontSize: 11, color: "#94a3b8", padding: "8px 14px 4px" }}>{g.name}</p>
+                {g.items.map(renderOption)}
               </div>
             ))}
           </div>
@@ -684,7 +714,7 @@ function RequestSummary({ task, template, draft }: { task: Task; template: TaskT
       <div>
         <p style={{ ...f, fontWeight: 600, fontSize: 13.5, color: "#64748b", letterSpacing: "-0.2px" }}>작업 · 템플릿</p>
         <p className="mt-1.5" style={{ ...f, fontWeight: 500, fontSize: 13.5, color: "#64748b" }}>
-          {task.label} · {template ? template.title : "템플릿 없이 시작"}
+          {helperItemOf(task.id)?.label ?? task.label} · {template ? template.title : "템플릿 없이 시작"}
         </p>
       </div>
       {def && (
