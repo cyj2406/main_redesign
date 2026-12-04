@@ -20,9 +20,27 @@ import coverHomeTrainCard from "@/assets/home/car/c7.png";
  * cover가 있으면 실제 서식 이미지, 없으면 PaperThumb가 layout 모양으로 종이 미리보기를 그린다(제목을 크게 박아 읽히게).
  */
 /** pdf는 템플릿 없음 — 기존 파일을 열어 고치는 도구라서(docs/doc-editor.md "2-8") */
-export type DocKind = "hangul" | "word" | "excel" | "ppt" | "pdf" | "video" | "image";
-/** video = 세로 9:16 영상, square = 1:1 이미지 */
-export type PaperLayout = "letter" | "form" | "table" | "report" | "sheet" | "slide" | "video" | "square";
+export type DocKind = "hangul" | "word" | "excel" | "ppt" | "pdf" | "video" | "image" | StudioKind;
+/** 디자인 스튜디오(2026-12-04, 딸깍앱 딸깍 보정 · 딸깍 벡터 · 딸깍 레이아웃 참고). 기획과 느낌을 보여 주는 시안이라 안쪽 도구는 모양만 */
+export type StudioKind = "photo" | "color" | "vector" | "layout";
+/** video = 세로 9:16 영상, square = 1:1 이미지, portrait = 4:5 카드뉴스, tall = 세로로 긴 상세페이지, web = 가로 웹 화면(랜딩페이지) */
+export type PaperLayout = "letter" | "form" | "table" | "report" | "sheet" | "slide" | "video" | "square" | "portrait" | "tall" | "web";
+
+/**
+ * 콘텐츠 제작 종류(2026-12-04). 홈 "콘텐츠 제작"의 이미지 · 카드뉴스 · 상세페이지 · 웹 슬라이드 · 랜딩페이지는
+ * 모두 같은 이미지 편집기(kind "image")로 들어가고, 종류마다 편집기 이름, 캔버스 크기, 템플릿만 다르다.
+ * 템플릿의 preset 이 없으면 "image".
+ */
+export type ContentPreset = "image" | "cardnews" | "detail" | "webslide" | "landing";
+
+/** 종류별 용도 칩. DOC_CATEGORIES.image 는 preset "image" 의 칩과 같다 */
+export const CONTENT_CATEGORIES: Record<ContentPreset, string[]> = {
+  image: ["광고·프로모션", "썸네일·배너", "SNS 게시물"],
+  cardnews: ["정보·팁", "추천·리스트", "홍보·공지"],
+  detail: ["식품", "뷰티", "생활·가전"],
+  webslide: ["회사·서비스 소개", "교육·강의", "보고"],
+  landing: ["서비스 소개", "이벤트", "모집·신청"],
+};
 
 export interface DocTemplate {
   id: string;
@@ -35,6 +53,8 @@ export interface DocTemplate {
   sections: string[];
   layout: PaperLayout;
   cover?: string;
+  /** kind "image" 템플릿이 어느 콘텐츠 종류의 것인지. 없으면 "image" */
+  preset?: ContentPreset;
 }
 
 export const DOC_CATEGORIES: Record<DocKind, string[]> = {
@@ -44,11 +64,18 @@ export const DOC_CATEGORIES: Record<DocKind, string[]> = {
   ppt: ["사업·제안", "보고", "교육·강의", "회사·서비스 소개", "행사·홍보"],
   pdf: [],
   video: ["광고·리뷰", "브이로그·감성", "정보·커뮤니티", "행사·홍보"],
-  image: ["광고·프로모션", "카드뉴스", "썸네일·배너", "SNS 게시물"],
+  image: CONTENT_CATEGORIES.image,
+  photo: ["합성", "보정·리터치", "SNS"],
+  color: ["인물", "풍경", "음식·제품"],
+  vector: ["로고", "아이콘", "캐릭터"],
+  layout: ["책", "잡지", "카탈로그"],
 };
 
 const t = (kind: DocKind, id: string, title: string, category: string, layout: PaperLayout, use: string, sections: string[], cover?: string): DocTemplate =>
   ({ id: `${kind}-${id}`, kind, title, category, layout, use, sections, cover });
+/** 콘텐츠 제작 템플릿(kind "image" + preset). id 는 image-<preset>-<id> */
+const c = (preset: ContentPreset, id: string, title: string, category: string, layout: PaperLayout, use: string, sections: string[], cover?: string): DocTemplate =>
+  ({ ...t("image", `${preset}-${id}`, title, category, layout, use, sections, cover), preset });
 
 export const DOC_TEMPLATES: DocTemplate[] = [
   // ── 한글 ──
@@ -113,12 +140,46 @@ export const DOC_TEMPLATES: DocTemplate[] = [
   // ── 이미지 ── (1:1)
   t("image", "promo", "기획전 홍보 이미지", "광고·프로모션", "square", "할인·기획전을 한 장으로 알릴 때", ["메인 문구", "상품 사진", "혜택", "기간"], coverPromoImage),
   t("image", "sale", "할인 이벤트", "광고·프로모션", "square", "할인율을 크게 보여 줄 때", ["할인율", "대상 상품", "기간", "버튼 문구"]),
-  t("image", "snack", "봄맞이 간식 추천 카드뉴스", "카드뉴스", "square", "여러 장으로 추천 목록을 전할 때", ["표지", "추천 1", "추천 2", "마무리"], coverSnackCard),
-  t("image", "trend", "트렌드 소개 카드뉴스", "카드뉴스", "square", "요즘 흐름을 카드로 정리할 때", ["표지", "트렌드 요약", "근거", "정리"], coverTrendCard),
-  t("image", "hometrain", "홈트 가이드 카드뉴스", "카드뉴스", "square", "따라 하는 방법을 단계별로 보여 줄 때", ["표지", "1단계", "2단계", "주의할 점"], coverHomeTrainCard),
   t("image", "thumbnail", "유튜브 썸네일", "썸네일·배너", "square", "영상 제목을 눈에 띄게 만들 때", ["큰 제목", "인물·사물", "강조 스티커"]),
   t("image", "banner", "SNS 광고 배너", "썸네일·배너", "square", "광고 배너가 필요할 때", ["제목", "설명", "버튼"]),
   t("image", "post", "공지 게시물", "SNS 게시물", "square", "SNS에 알림을 올릴 때", ["제목", "내용", "날짜"]),
+  // 카드뉴스(4:5, 1080×1350). 예전 이미지 편집기 "카드뉴스" 칩의 세 개는 id 를 그대로 두고 이쪽으로 옮겼다(저장된 파일이 이어지게)
+  { ...t("image", "snack", "봄맞이 간식 추천 카드뉴스", "추천·리스트", "portrait", "여러 장으로 추천 목록을 전할 때", ["표지", "추천 1", "추천 2", "마무리"], coverSnackCard), preset: "cardnews" },
+  { ...t("image", "trend", "트렌드 소개 카드뉴스", "정보·팁", "portrait", "요즘 흐름을 카드로 정리할 때", ["표지", "트렌드 요약", "근거", "정리"], coverTrendCard), preset: "cardnews" },
+  { ...t("image", "hometrain", "홈트 가이드 카드뉴스", "정보·팁", "portrait", "따라 하는 방법을 단계별로 보여 줄 때", ["표지", "1단계", "2단계", "주의할 점"], coverHomeTrainCard), preset: "cardnews" },
+  c("cardnews", "checklist", "이사 전 체크리스트", "정보·팁", "portrait", "할 일을 순서대로 짚어 줄 때", ["표지", "2주 전", "1주 전", "당일", "마무리"]),
+  c("cardnews", "newmenu", "신메뉴 출시 안내", "홍보·공지", "portrait", "새 상품이나 메뉴를 알릴 때", ["표지", "메뉴 소개", "가격·혜택", "매장 안내"]),
+  c("cardnews", "notice", "휴무 일정 공지", "홍보·공지", "portrait", "영업 일정 변경을 알릴 때", ["표지", "휴무 날짜", "문의 방법"]),
+  // 상세페이지(가로 860, 세로로 긴 한 장)
+  c("detail", "food", "수제 디저트 상세페이지", "식품", "tall", "먹거리 상품을 맛있어 보이게 소개할 때", ["대표 사진", "한 줄 소개", "특징 3가지", "구성·가격", "배송 안내"]),
+  c("detail", "beauty", "스킨케어 상세페이지", "뷰티", "tall", "화장품의 성분과 효과를 보여 줄 때", ["대표 사진", "고민 해결", "핵심 성분", "사용법", "후기"]),
+  c("detail", "living", "생활가전 상세페이지", "생활·가전", "tall", "기능과 사양을 한눈에 비교해 보여 줄 때", ["대표 사진", "주요 기능", "사양표", "구성품", "A/S 안내"]),
+  // 웹 슬라이드(16:9, 웹에서 넘겨 보는 발표자료)
+  c("webslide", "intro", "서비스 소개 웹 슬라이드", "회사·서비스 소개", "slide", "링크 하나로 서비스를 소개할 때", ["표지", "문제", "해결 방법", "주요 기능", "문의"]),
+  c("webslide", "lecture", "강의 자료 웹 슬라이드", "교육·강의", "slide", "수업 자료를 링크로 나눠 줄 때", ["표지", "목차", "본문", "정리", "과제"]),
+  c("webslide", "report", "월간 성과 보고 웹 슬라이드", "보고", "slide", "숫자와 성과를 짧게 공유할 때", ["표지", "요약", "주요 지표", "다음 달 계획"]),
+  // 랜딩페이지(가로 웹 화면, 링크로 공유)
+  c("landing", "saas", "서비스 소개 랜딩페이지", "서비스 소개", "web", "서비스 가입을 이끌어 낼 때", ["첫 화면", "주요 기능", "고객 후기", "요금제", "가입 버튼"]),
+  c("landing", "event", "할인 이벤트 랜딩페이지", "이벤트", "web", "기간 한정 이벤트를 알릴 때", ["첫 화면", "혜택", "참여 방법", "기간", "참여 버튼"]),
+  // ── 디자인 스튜디오(2026-12-04) ── 보정은 사진에 바로 입히는 색감 프리셋, 벡터와 레이아웃은 시작 문서
+  t("photo", "composite", "제품 합성 배경", "합성", "square", "제품 사진에 새 배경을 합성할 때", ["제품 레이어", "배경 레이어", "그림자"], coverPromoImage),
+  t("photo", "retouch", "인물 리터치", "보정·리터치", "square", "잡티를 지우고 피부를 정리할 때", ["원본", "리터치 레이어", "조정 레이어"], coverTrendCard),
+  t("photo", "removebg", "배경 지우기", "보정·리터치", "square", "사람이나 물건만 남길 때", ["피사체", "마스크"], coverHomeTrainCard),
+  t("photo", "post", "SNS 게시물 편집", "SNS", "square", "사진 위에 글자를 얹을 때", ["사진", "글자", "스티커"], coverSnackCard),
+  t("color", "film", "필름 감성", "풍경", "square", "여행 사진을 따뜻한 필름 느낌으로", ["따뜻한 색온도", "옅은 그레인", "부드러운 대비"], coverStudyVlog),
+  t("color", "clear", "맑은 하늘", "풍경", "square", "흐린 날 사진을 선명하게", ["하늘 파랑 강조", "밝은 영역 낮춤", "채도 조금 올림"], coverPromoImage),
+  t("color", "portrait", "화사한 인물", "인물", "square", "얼굴빛을 밝고 깨끗하게", ["피부 톤 정리", "노출 조금 올림", "배경 흐림"], coverTrendCard),
+  t("color", "mono", "흑백 인물", "인물", "square", "분위기 있는 흑백 사진으로", ["흑백", "대비 강하게", "검정 깊게"], coverHomeTrainCard),
+  t("color", "food", "맛있는 음식", "음식·제품", "square", "음식 사진을 먹음직스럽게", ["따뜻한 색", "채도 올림", "그림자 밝게"], coverSnackCard),
+  t("vector", "logo", "카페 로고", "로고", "square", "가게 이름으로 로고를 만들 때", ["심볼", "가게 이름", "색 2가지"]),
+  t("vector", "icons", "앱 아이콘 세트", "아이콘", "square", "같은 선 굵기로 아이콘을 맞출 때", ["24px 격자", "선 굵기 2", "12개"]),
+  t("vector", "mascot", "마스코트 캐릭터", "캐릭터", "square", "브랜드 캐릭터를 그릴 때", ["정면", "옆모습", "표정 4가지"]),
+  t("layout", "book", "에세이 책 본문", "책", "letter", "책 본문 쪽을 앉힐 때", ["표지", "차례", "본문", "판권"]),
+  t("layout", "magazine", "사보 잡지", "잡지", "report", "사진과 글을 섞은 기사 쪽", ["표지", "차례", "특집 기사", "인터뷰"]),
+  t("layout", "catalog", "제품 카탈로그", "카탈로그", "report", "제품을 쪽마다 소개할 때", ["표지", "브랜드 소개", "제품 목록", "연락처"]),
+  c("landing", "recruit", "참가자 모집 랜딩페이지", "모집·신청", "web", "행사나 모임 신청을 받을 때", ["첫 화면", "행사 소개", "일정·장소", "자주 묻는 질문", "신청 버튼"]),
 ];
 
-export const templatesFor = (kind: DocKind) => DOC_TEMPLATES.filter((x) => x.kind === kind);
+/** 지금 편집기의 템플릿. 이미지 편집기는 콘텐츠 종류(preset)의 것만 */
+export const templatesFor = (kind: DocKind, preset: ContentPreset = "image") =>
+  DOC_TEMPLATES.filter((x) => x.kind === kind && (kind !== "image" || (x.preset ?? "image") === preset));

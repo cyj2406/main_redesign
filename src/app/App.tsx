@@ -69,6 +69,7 @@ import { MyPage } from "@/app/components/mypage/MyPage";
 import { ProfileMenuButton } from "@/app/components/account/ProfileMenuButton";
 import { UiDesignEditor } from "@/app/components/uidesign/UiDesignEditor";
 import { DocEditor } from "@/app/components/doceditor/DocEditor";
+import type { ContentPreset } from "@/app/components/doceditor/docTemplates";
 import type { DocKind } from "@/app/components/doceditor/docTemplates";
 import { ProfileAvatar } from "@/app/components/mypage/ProfileAvatar";
 import { useProfile } from "@/app/state/profile";
@@ -2269,12 +2270,12 @@ const TEMPLATE_PEEK = 48;
 const TEMPLATE_GAP_MIN = 48;
 const TEMPLATE_GAP_SOFT = 160;
 
-function HomeScreen({ onSelectTask, onOpenCardNews, onOpenEditor, onSearch, onHelp, onViewAllTemplates, autoFocusHelper, onAutoFocusHelperHandled, onSoon }: {
+function HomeScreen({ onSelectTask, onOpenContent, onOpenEditor, onSearch, onHelp, onViewAllTemplates, autoFocusHelper, onAutoFocusHelperHandled, onSoon }: {
   /** 기능 격자에서 아직 화면이 없는 기능을 눌렀을 때 */
   onSoon: (label: string) => void;
   onSelectTask: (taskId: string) => void;
-  /** 작업별로 시작하기의 카드뉴스 카드 — 카드뉴스 브리프 편집 화면을 연다 */
-  onOpenCardNews: () => void;
+  /** 콘텐츠 제작(이미지 · 카드뉴스 · 상세페이지 · 웹 슬라이드 · 랜딩페이지) — 그 종류의 템플릿을 띄운 이미지 편집기를 연다(2026-12-04) */
+  onOpenContent: (preset: ContentPreset) => void;
   /** "인기 템플릿으로 시작하기" 제목 줄의 "전체 보기" — 전체 템플릿 화면을 연다 */
   onViewAllTemplates: () => void;
   /** 상단 아이콘 줄 — 포맷 에디터를 빈 템플릿으로 바로 연다 */
@@ -2351,7 +2352,7 @@ function HomeScreen({ onSelectTask, onOpenCardNews, onOpenEditor, onSearch, onHe
           {/* 검색창 ↔ 기능 격자 featureEntry.searchGap(40). 2026-12-03 "편집기 바로 열기" 줄(EditorQuickLinks, 8개)을 기능 17개 격자로 바꿨다 */}
           <div className="flex flex-col items-center" style={{ gap: featureEntry.searchGap }}>
             <HomeSearch onSearch={onSearch} onHelp={onHelp} autoFocusHelper={autoFocusHelper} onAutoFocusHelperHandled={onAutoFocusHelperHandled} />
-            <HomeFeatureGrid onOpenEditor={onOpenEditor} onSearch={onSearch} onOpenCardNews={onOpenCardNews} onSoon={onSoon} />
+            <HomeFeatureGrid onOpenEditor={onOpenEditor} onSearch={onSearch} onOpenContent={onOpenContent} onSoon={onSoon} />
           </div>
           <RecommendedCarousel onSelectTemplate={onSelectTask} onViewAll={onViewAllTemplates} />
           {/* "작업별로 시작하기"(TaskGrid)는 2026-11-19 요청으로 홈에서 뺐다. 컴포넌트 파일은 남겨 둠 */}
@@ -5576,6 +5577,8 @@ export default function App() {
   const [docEditor, setDocEditor] = useState<DocKind | null>(null);
   // 사이드바 "최근 작업"에서 연 파일 — 편집기를 그 파일로 연다(없으면 새 빈 파일)
   const [docInitialId, setDocInitialId] = useState<string | undefined>();
+  // 이미지 편집기로 연 콘텐츠 종류(카드뉴스 · 상세페이지 …, 2026-12-04)
+  const [docPreset, setDocPreset] = useState<ContentPreset | undefined>();
   const [uiInitialId, setUiInitialId] = useState<string | undefined>();
   /** 에디터(UI 디자인·한글·워드)는 한 번에 하나. 닫을 때는 둘 다 닫는다 */
   const setUiDesignOpen = (open: boolean) => { setUiDesignOpenRaw(open); setDocEditor(null); };
@@ -5587,7 +5590,15 @@ export default function App() {
     setDocInitialId(undefined); setUiInitialId(undefined);
     if (kind === "uidesign") { setUiDesignOpen(true); return; }
     setUiDesignOpenRaw(false);
+    setDocPreset(undefined);
     setDocEditor(kind);
+  };
+  /** 홈 "콘텐츠 제작" → 이미지 편집기 + 그 종류의 템플릿(2026-12-04). 편집기는 같고 템플릿만 다르다 */
+  const openContent = (preset: ContentPreset) => {
+    setDocInitialId(undefined); setUiInitialId(undefined);
+    setUiDesignOpenRaw(false);
+    setDocPreset(preset);
+    setDocEditor("image");
   };
   const openTemplate = (template: TaskTemplate) => {
     const task = getTaskById(template.taskId);
@@ -5629,7 +5640,7 @@ export default function App() {
   const featureHandlers: FeatureHandlers = {
     onOpenEditor: openEditor,
     onSearch: openSearch,
-    onOpenCardNews: () => navigate("cardnews-editor"),
+    onOpenContent: (p) => openContent(p),
     onSoon: (label) => showToast(`${label} 기능은 아직 준비 중이에요.`),
   };
 
@@ -5714,6 +5725,7 @@ export default function App() {
     if (rf.kind === "uidesign") { setUiInitialId(rf.id); setUiDesignOpen(true); return; }
     setDocInitialId(rf.id);
     setUiDesignOpenRaw(false);
+    setDocPreset(undefined);
     setDocEditor(rf.kind as DocKind);
   };
 
@@ -5781,8 +5793,8 @@ export default function App() {
           // 화면도 열지 않는다(2026-09-18, "템플릿을 골라 주세요" 목록 화면 제거) —
           // 검색 결과에서 템플릿을 여는 openTemplate과는 다른, 이 진입로만 없앤다.
           onSelectTask={() => {}}
-          // 예외: 작업별로 시작하기의 카드뉴스 카드만 카드뉴스 브리프 편집 화면을 연다(2026-10-29, 캐러셀 표지는 그대로 무반응).
-          onOpenCardNews={() => navigate("cardnews-editor")}
+          // 콘텐츠 제작은 모두 편집기로(2026-12-04). 예전 카드뉴스 입력 단계 화면(cardnews-editor)은 더 열지 않는다
+          onOpenContent={openContent}
           onOpenEditor={openEditor}
           onSearch={openSearch}
           onHelp={() => navigate("request-help")}
@@ -5944,8 +5956,9 @@ export default function App() {
       )}
       {docEditor && (
         <DocEditor
-          key={`${docEditor}:${docInitialId ?? "new"}`}
+          key={`${docEditor}:${docPreset ?? ""}:${docInitialId ?? "new"}`}
           kind={docEditor}
+          preset={docPreset}
           initialDocId={docInitialId}
           onBack={() => setDocEditor(null)}
           onBellClick={() => setNotifOpen(true)}

@@ -2,6 +2,7 @@
  * 딸깍넷 기능 목록(2026-12-03). 홈 기능 격자(HomeFeatureGrid)와 사이드바 "새로 만들기" 메뉴가 같은 목록, 같은 묶음, 같은 순서, 같은 그림을 쓴다.
  */
 import type { EditorKind } from "@/app/components/home/EditorQuickLinks";
+import type { ContentPreset } from "@/app/components/doceditor/docTemplates";
 
 /* 그림 아이콘(2026-12-03): Ddalkkak_final_17_individual_icons 를 scripts/normalize-icons.py 로 192px 규격에 맞춘 것 */
 import pptxArt from "@/assets/home/features/pptx.png";
@@ -26,13 +27,13 @@ import uiDesignArt from "@/assets/home/features/ui-design.png";
  * 누르면 하는 일 — 이 저장소에 있는 것만 연결한다.
  *   editor : 그 편집기를 빈 파일로 연다(App.openEditor)
  *   search : 그 기능 이름으로 템플릿 검색 화면을 연다(전용 화면이 아직 없는 기능)
- *   cardnews : 카드뉴스 편집 화면
+ *   content: 콘텐츠 제작 편집기(이미지 편집기 + 그 종류의 템플릿, 2026-12-04). 예전엔 카드뉴스는 입력 단계 화면, 나머지는 템플릿 검색으로 갔다
  *   soon   : "준비 중" 안내
  */
 export type FeatureAction =
   | { type: "editor"; kind: Exclude<EditorKind, "layer"> }
   | { type: "search"; query: string }
-  | { type: "cardnews" }
+  | { type: "content"; preset: ContentPreset }
   | { type: "soon" };
 
 /** art: 그림 아이콘(192px 캔버스, 160px 안전 영역). 이름만 봐도 기능이 떠오르게 큰 물건 하나 + 오른쪽 아래 작은 배지 */
@@ -57,21 +58,21 @@ export const FEATURE_GROUPS: { title: string; items: Feature[] }[] = [
   {
     title: "콘텐츠 제작",
     items: [
-      { label: "이미지", art: imageArt, hint: "말로 설명하면 사진과 일러스트를 만들어요", action: { type: "search", query: "이미지" } },
-      { label: "카드뉴스", art: cardnewsArt, hint: "여러 장짜리 SNS 콘텐츠를 만들고 고쳐요", action: { type: "cardnews" } },
-      { label: "상세페이지", art: detailPageArt, hint: "상품 소개와 판매용 이미지를 만들어요", action: { type: "search", query: "상세페이지" } },
+      { label: "이미지", art: imageArt, hint: "말로 설명하면 사진과 일러스트를 만들어요", action: { type: "content", preset: "image" } },
+      { label: "카드뉴스", art: cardnewsArt, hint: "여러 장짜리 SNS 콘텐츠를 만들고 고쳐요", action: { type: "content", preset: "cardnews" } },
+      { label: "상세페이지", art: detailPageArt, hint: "상품 소개와 판매용 이미지를 만들어요", action: { type: "content", preset: "detail" } },
       { label: "영상", art: videoArt, hint: "숏폼, 홍보, 유튜브 영상을 만들고 고쳐요", action: { type: "editor", kind: "video" } },
-      { label: "웹 슬라이드", art: webSlideArt, hint: "웹에서 넘겨 보는 발표자료를 만들어요", action: { type: "search", query: "웹 발표자료" } },
-      { label: "랜딩페이지", art: landingPageArt, hint: "서비스와 이벤트 소개 페이지를 만들고 링크로 공유해요", action: { type: "search", query: "랜딩페이지" } },
+      { label: "웹 슬라이드", art: webSlideArt, hint: "웹에서 넘겨 보는 발표자료를 만들어요", action: { type: "content", preset: "webslide" } },
+      { label: "랜딩페이지", art: landingPageArt, hint: "서비스와 이벤트 소개 페이지를 만들고 링크로 공유해요", action: { type: "content", preset: "landing" } },
     ],
   },
   {
     title: "디자인 스튜디오",
     items: [
-      { label: "Photo", art: photoArt, hint: "사진을 합성하고 편집해요", action: { type: "editor", kind: "image" } },
-      { label: "Color", art: colorArt, hint: "사진의 밝기와 색감을 보정해요", action: { type: "soon" } },
-      { label: "Illustration", art: illustrationArt, hint: "로고, 아이콘, 캐릭터 그림을 만들고 고쳐요", action: { type: "soon" } },
-      { label: "Layout", art: layoutArt, hint: "책, 잡지, 카탈로그의 글과 사진을 배치해요", action: { type: "soon" } },
+      { label: "Photo", art: photoArt, hint: "사진을 합성하고 편집해요", action: { type: "editor", kind: "photo" } },
+      { label: "Color", art: colorArt, hint: "사진의 밝기와 색감을 보정해요", action: { type: "editor", kind: "color" } },
+      { label: "Illustration", art: illustrationArt, hint: "로고, 아이콘, 캐릭터 그림을 만들고 고쳐요", action: { type: "editor", kind: "vector" } },
+      { label: "Layout", art: layoutArt, hint: "책, 잡지, 카탈로그의 글과 사진을 배치해요", action: { type: "editor", kind: "layout" } },
       { label: "UI Design", art: uiDesignArt, hint: "앱과 웹 화면을 디자인해요", action: { type: "editor", kind: "uidesign" } },
     ],
   },
@@ -82,7 +83,7 @@ export const FEATURE_GROUPS: { title: string; items: Feature[] }[] = [
 export interface FeatureHandlers {
   onOpenEditor: (kind: EditorKind) => void;
   onSearch: (query: string) => void;
-  onOpenCardNews: () => void;
+  onOpenContent: (preset: ContentPreset) => void;
   onSoon: (label: string) => void;
 }
 
@@ -90,6 +91,6 @@ export function runFeature(it: Feature, h: FeatureHandlers) {
   const a = it.action;
   if (a.type === "editor") h.onOpenEditor(a.kind);
   else if (a.type === "search") h.onSearch(a.query);
-  else if (a.type === "cardnews") h.onOpenCardNews();
+  else if (a.type === "content") h.onOpenContent(a.preset);
   else h.onSoon(it.label);
 }

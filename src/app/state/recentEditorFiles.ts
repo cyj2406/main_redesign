@@ -8,8 +8,8 @@ import type { EditorAppId } from "@/app/components/editor-shell/apps";
  */
 export interface RecentEditorFile { kind: EditorAppId; id: string; name: string; updatedAt: number; app: string }
 
-const EXT: Partial<Record<EditorAppId, string>> = { hangul: "hwpx", word: "docx", excel: "xlsx", ppt: "pptx", video: "mp4", image: "png" };
-const APP_NAME: Record<EditorAppId, string> = { hangul: "한글 편집기", word: "딸깍 문서", excel: "딸깍 시트", ppt: "딸깍 슬라이드", pdf: "딸깍 PDF", uidesign: "딸깍 UI 디자인", image: "이미지 디자인", video: "딸깍 영상편집" };
+const EXT: Partial<Record<EditorAppId, string>> = { hangul: "hwpx", word: "docx", excel: "xlsx", ppt: "pptx", video: "mp4", image: "png", photo: "psd", color: "jpg", vector: "svg", layout: "pdf" };
+const APP_NAME: Record<EditorAppId, string> = { hangul: "한글 편집기", word: "딸깍 문서", excel: "딸깍 시트", ppt: "딸깍 슬라이드", pdf: "딸깍 PDF", uidesign: "딸깍 UI 디자인", image: "이미지 디자인", video: "딸깍 영상편집", photo: "딸깍 포토", color: "딸깍 보정", vector: "딸깍 벡터", layout: "딸깍 레이아웃" };
 
 export function readRecentEditorFiles(limit = 6): RecentEditorFile[] {
   const out: RecentEditorFile[] = [];

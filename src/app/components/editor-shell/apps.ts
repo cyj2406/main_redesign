@@ -13,7 +13,7 @@ import artVideo from "@/assets/home/features/video.png";
  * 순서 = 화면 순서 = 도구모음 순서: 문서 편집 → 이미지·디자인 → 영상. hint = 도구모음 카드 설명(툴팁).
  * soon: 앱 전환 격자에서 흐리게 "준비 중"(홈 줄은 누르면 안내 토스트).
  */
-export type EditorAppId = "hangul" | "word" | "excel" | "ppt" | "pdf" | "uidesign" | "image" | "video";
+export type EditorAppId = "hangul" | "word" | "excel" | "ppt" | "pdf" | "uidesign" | "image" | "video" | "photo" | "color" | "vector" | "layout";
 export interface EditorApp { id: EditorAppId; label: string; hint: string; art: string; soon?: boolean }
 
 export const EDITOR_APPS: EditorApp[] = [
