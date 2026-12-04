@@ -242,6 +242,8 @@ export const shadow = {
 
 /** 버튼 높이 — 요금제 페이지의 주요 CTA는 48, 프로필/설정의 보조 액션은 44. */
 export const controlHeight = {
+  /** 설정 줄 안처럼 촘촘한 자리의 작은 버튼(2026-12-04, AI 연결 줄) */
+  sm: 34,
   md: 44,
   lg: 48,
 } as const;

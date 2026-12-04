@@ -1,16 +1,17 @@
 import { ToolIconTile, type ToolIconId } from "@/app/components/common/ToolIcon";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ArrowUp, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, FileText, Frame, FolderOpen, Image as ImageIcon, MessagesSquare, Loader2, MessageSquarePlus, Plus, Scan, Sparkles, Square, Trash2, Upload, X, Zap, ListChecks, Crosshair, Copy, BookOpen, Paperclip, FolderPlus } from "lucide-react";
+import { ArrowRight, ArrowUp, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, FileText, Frame, FolderOpen, Image as ImageIcon, MessagesSquare, Loader2, MessageSquarePlus, Plus, Scan, Sparkles, Square, Trash2, Upload, X, Zap, ListChecks, Crosshair, Copy, BookOpen, Paperclip, FolderPlus, CircleAlert } from "lucide-react";
 
 import { showToast } from "@/app/components/common/Toast";
 import type { ModelId } from "@/app/state/aiModels";
 import {
-  AGENT_NAME, CLAUDE_MODELS, CODEX_MODELS, isConnectionModel, panelDefault, panelModelId, panelModelLabel, useAiConnection, validPanelModel,
+  AGENT_NAME, AGENT_SHORT, CLAUDE_MODELS, CODEX_MODELS, STATUS_ACTION, STATUS_DOT, USAGE_RESET, agentStatus, usageLow, isConnectionModel, lostText, panelAgentOf, panelDefault, panelModelId, panelModelLabel, useAiConnection, validPanelModel,
   type AgentId,
 } from "@/app/state/aiConnection";
 import { color, f, editorType } from "@/app/styleTokens";
 
 import { PanelCloseButton } from "./SideDock";
+import { ImportChatDialog } from "./ImportChatDialog";
 import { IconTooltip } from "@/app/components/viewer/IconTooltip";
 
 /**
@@ -18,11 +19,12 @@ import { IconTooltip } from "@/app/components/viewer/IconTooltip";
  * Claude 사이드 패널을 참고했다:
  *   - 입력창: ＋(파일 올리기 · 프로젝트 파일에서 고르기 · 선택 영역 첨부) · 실행 방식(자동 / 먼저 계획 보여 주기) · 보내기/정지. 그 밖의 아이콘은 뺐다.
  *   - 프로젝트 자료: 지침 + 파일(Claude 프로젝트의 지식). 요청마다 자동으로 함께 보낸다.
- *   - 대화: 제목 · 기록(지난 대화) · 새 대화. 작업 결과: 단계 요약(펼침) · 설명 · 크레딧 · 결과 액션 · 복사/의견.
+ *   - 대화: 제목 · 기록(지난 대화) · 새 대화. 작업 결과: 단계 요약(펼침) · 설명 · 만든 모델 · 결과 액션 · 복사/의견.
+ *   - AI는 사용자의 Codex · Claude Code 구독으로 돈다. 그래서 딸깍 크레딧이 아니라 그 AI의 남은 사용량으로 안내한다(2026-12-04).
  * 실제 작업은 에디터가 넘긴 runAi 가 한다(지금은 목업).
  */
 
-export interface AiAttachment { id: string; name: string; size: number; kind: "image" | "pdf" | "fig" | "selection" | "other"; url?: string }
+export interface AiAttachment { id: string; name: string; size: number; kind: "image" | "pdf" | "fig" | "selection" | "chat" | "other"; url?: string }
 /** model: 이 요청을 처리할 AI(docs/ai-models.md). 에디터는 creditFor(model, 기준)로 크레딧을 계산한다 */
 export interface AiRequest { prompt: string; attachments: AiAttachment[]; instructions: string; projectFiles: AiAttachment[]; mode: RunMode; model?: ModelId }
 export interface AiResult {
@@ -56,7 +58,9 @@ export type PlanAi = (req: AiRequest) => string[];
 type RunMode = "auto" | "plan";
 interface QueueItem { id: number; req: AiRequest }
 
-type AiMsg = { id: number; role: "ai"; status: "plan" | "working" | "done" | "stopped" | "cancelled"; steps: string[]; plan?: string[]; result?: AiResult; req: AiRequest };
+/** lost(2026-12-04): 작업 중에 그 AI 연결이 끊겨 멈춤. lostAgent 가 끊긴 쪽 */
+
+type AiMsg = { id: number; role: "ai"; status: "plan" | "working" | "done" | "stopped" | "cancelled" | "lost"; steps: string[]; plan?: string[]; result?: AiResult; req: AiRequest; lostAgent?: AgentId };
 type Msg = { id: number; role: "user"; text: string; attachments: AiAttachment[] } | AiMsg;
 interface Conversation { id: number; title: string; msgs: Msg[]; at: number; /** 실제 작업이 한 번 끝나 제목이 정해졌는지 — 되물은 답("더" 등)은 제목이 되지 않게 */ titled?: boolean }
 
@@ -114,10 +118,32 @@ export function AiAssistantPanel({
   const conn = useAiConnection();
   const [modelRaw, setModel] = useState<ModelId | null>(() => panelDefault(conn));
   const model = validPanelModel(modelRaw, conn);
+  // 2026-12-04 고른 모델의 AI가 끊겨 다른 쪽으로 넘어가면 조용히 바꾸지 않고 한 번 알린다. 다시 연결되면 고른 모델로 돌아온다
+  const fellBack = !!modelRaw && !!model && modelRaw !== model;
+  const prevFell = useRef(false);
+  useEffect(() => {
+    if (fellBack && !prevFell.current && modelRaw && model) {
+      const a = panelAgentOf(modelRaw);
+      if (a) {
+        const st = agentStatus(conn, a);
+        const why = st === "expired" ? "로그인이 풀려서" : st === "limit" ? "사용량을 다 써서" : st === "error" ? "응답이 없어서" : "연결이 끊겨서";
+        const b = panelAgentOf(model);
+        if (b) showToast(`${AGENT_SHORT[a]} ${why} 지금은 ${AGENT_NAME[b]}가 맡아요.`);
+      }
+    }
+    prevFell.current = fellBack;
+  }, [fellBack]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 작업 중에 연결이 끊겼는지 매 단계 확인하려고 최신 연결 상태를 ref 로 둔다(2026-12-04)
+  const connRef = useRef(conn);
+  connRef.current = conn;
+  // 연결된 AI가 없는데 쓰려고 하면(입력창을 누르거나 보내면) 입력창 위에 안내 줄을 띄운다
+  const [connWarn, setConnWarn] = useState(false);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [running, setRunning] = useState(false);
   const [menu, setMenu] = useState<null | "plus" | "mode" | "model" | "history">(null);
   const [projectOpen, setProjectOpen] = useState(false);
+  // 다른 대화 가져오기(2026-12-04): ＋ 메뉴에서 연다. 고른 대화는 첨부 칩(종류 chat)으로 이번 요청에 붙는다
+  const [importOpen, setImportOpen] = useState(false);
   const [instructions, setInstructions] = useState("");
   const [projectFiles, setProjectFiles] = useState<(AiAttachment & { at: number })[]>([]);
   const cancelRef = useRef(false);
@@ -153,7 +179,14 @@ export function AiAssistantPanel({
     cancelRef.current = false;
     const patch = (p: (m: AiMsg) => Partial<AiMsg>) => setMsgs((all) => all.map((m) => (m.id === aid && m.role === "ai" ? { ...m, ...p(m) } : m)), convId);
     patch(() => ({ status: "working" }));
-    const result = await runAi(req, (label) => patch((m) => ({ steps: [...m.steps, label] })), () => cancelRef.current);
+    const agent = req.model ? panelAgentOf(req.model) : null;
+    const lost = () => !!agent && !connRef.current.connected[agent];
+    const result = await runAi(req, (label) => patch((m) => ({ steps: [...m.steps, label] })), () => cancelRef.current || lost());
+    if (lost()) {
+      patch(() => ({ status: "lost", lostAgent: agent!, result }));
+      setRunning(false);
+      return;
+    }
     patch(() => ({ status: result.stopped ? "stopped" : "done", result }));
     if (!result.clarify) setConvs((all) => all.map((c) => (c.id === convId && !c.titled ? { ...c, title: req.prompt.slice(0, 24), titled: true } : c)));
     setRunning(false);
@@ -183,6 +216,8 @@ export function AiAssistantPanel({
   const send = (text = input) => {
     const t = text.trim();
     if (!t) return;
+    // 연결된 AI가 없으면 보내지 않고 안내 줄을 띄운다. 적은 글은 그대로 남긴다
+    if (!model) { setConnWarn(true); if (text !== input) setInput(t); return; }
     const req: AiRequest = { prompt: t, attachments, instructions, projectFiles, mode, model: model ?? undefined };
     if (running) {
       if (queue.length >= MAX_QUEUE) { showToast(`대기는 ${MAX_QUEUE}개까지예요. 앞의 요청이 끝나면 다시 보내 주세요.`, "error"); return; }
@@ -195,6 +230,15 @@ export function AiAssistantPanel({
   const sendQueuedNow = (id: number) => {
     setQueue((q) => { const it = q.find((x) => x.id === id); return it ? [it, ...q.filter((x) => x.id !== id)] : q; });
     cancelRef.current = true;
+  };
+
+  /** 작업 중 끊김: 다른 AI로 같은 요청을 이어서 한다(한 단계는 남겨 둔다) */
+  const continueWith = (m: AiMsg, other: AgentId) => {
+    const next = panelModelId(other, other === "codex" ? conn.codexModel : conn.claudeModel);
+    setModel(next);
+    const req = { ...m.req, model: next };
+    setMsgs((all) => all.map((x) => (x.id === m.id && x.role === "ai" ? { ...x, req, steps: [...x.steps, `${AGENT_SHORT[other]}로 이어서 해요`], lostAgent: undefined } : x)));
+    void execute(m.id, req, cur);
   };
 
   const [dropping, setDropping] = useState(false);
@@ -273,7 +317,6 @@ export function AiAssistantPanel({
             {/* 2026-11-20 사용자 "기존처럼 이런 식이 낫다": 인사형("무엇을 도와드릴까요?")에서 예전 구성으로 되돌림. 예시 문장 + 명령 개수 + 자세히 적어서 요청하기 + 예시 칩 */}
             {!briefShown && (<>
               <p style={{ fontSize: editorType.large, lineHeight: "22px", color: "#4b5563", wordBreak: "keep-all" }}>하고 싶은 작업을 말로 적어 주세요. 예: {example}</p>
-              <span className="inline-block mt-2 rounded px-2 py-0.5" style={{ fontSize: editorType.caption, color: "#6b7280", background: "#f3f4f6" }}>사용할 수 있는 명령 {commandCount}개</span>
             </>)}
             {brief && <BriefCard key={`${brief.key ?? "b"}-${briefForced ?? 0}`} brief={brief} bare defaultOpen={briefForced !== null} onOpenChange={setBriefShown} onSend={(text) => { setBriefForced(null); send(text); }} onClose={() => setBriefForced(null)} />}
             {!briefShown && <Suggestions items={suggestions} onPick={(s) => send(s)} />}
@@ -301,6 +344,8 @@ export function AiAssistantPanel({
                 onRunPlan={() => void execute(m.id, { ...m.req, mode: "auto" }, cur)}
                 onCancelPlan={() => setMsgs((all) => all.map((x) => (x.id === m.id && x.role === "ai" ? { ...x, status: "cancelled" } : x)))}
                 onShow={onShowResult}
+                onContinue={(other) => continueWith(m, other)}
+                onLogin={onManageModels}
               />
             ))}
             {brief && msgs.length > 0 && briefForced !== null && <BriefCard key={`${brief.key ?? "b"}-${briefForced}`} brief={brief} defaultOpen onSend={(text) => { setBriefForced(null); send(text); }} onClose={() => setBriefForced(null)} />}
@@ -320,6 +365,37 @@ export function AiAssistantPanel({
         )}
         {/* 포커스는 바깥 상자 테두리로만 — 안쪽 입력칸에 전역 포커스 테두리가 겹쳐 그려지지 않게 */}
         <div data-onboarding="ai-composer" className="rounded-2xl bg-white border border-[#e5e7eb] focus-within:border-[#a5b4fc] focus-within:shadow-[0_0_0_3px_rgba(79,123,255,0.12)] transition-shadow" style={{ padding: "8px 12px 8px" }}>
+          {(() => {
+            // 입력창 안 맨 위 줄(2026-12-04). 순서: AI 연결 → 쓰는 AI의 남은 사용량. 딸깍 크레딧은 여기서 쓰지 않는다(Codex · Claude 구독으로 돈다).
+            // 1차 노란 상자는 "AI 디자인 같다", 2차 점 + 회색 글자는 "경고 같지 않다", 3차 입력창 위에 붙인 띠는 너비가 달라 "오류 같다".
+            // 그래서 입력창 상자 안 첫 줄: 상자와 너비, 모서리가 같고 아래 얇은 선으로 나뉜다
+            const both: AgentId[] = ["codex", "claude"];
+            const allLimit = both.filter((a) => agentStatus(conn, a) === "limit");
+            const offAll = both.every((a) => !conn.connected[a]);
+            // 보낼 수 없을 때: 둘 다(또는 남은 하나가) 구독 사용량을 다 썼으면 그 이유와 다시 채워지는 시각을, 아니면 연결 안내
+            const limitOnly = offAll && allLimit.length > 0 && both.every((a) => agentStatus(conn, a) === "limit" || agentStatus(conn, a) === "loggedOut" || agentStatus(conn, a) === "notInstalled");
+            const cur = model ? panelAgentOf(model) : null;
+            const other: AgentId | null = cur ? (cur === "codex" ? "claude" : "codex") : null;
+            const low = cur ? usageLow(conn, cur) : null;
+            const n = !model && connWarn && limitOnly
+              ? { text: `${allLimit.length > 1 ? "두 AI 모두" : AGENT_SHORT[allLimit[0]]} 사용량을 다 썼어요. ${USAGE_RESET[allLimit[0]]}에 다시 채워져요`, act: "계정 바꾸기", go: onManageModels }
+              : !model && connWarn ? { text: "연결된 AI가 없어서 보낼 수 없어요", act: "연결하기", go: onManageModels }
+              // 쓰는 AI의 구독 사용량이 얼마 안 남음: 보내기는 막지 않는다. 다 쓰면 어떻게 되는지까지 한 줄에
+              : cur && low !== null ? { text: `${AGENT_SHORT[cur]} 사용량이 ${low}% 남았어요. ${other && conn.connected[other] ? `다 쓰면 ${AGENT_SHORT[other]}가 이어서 해요` : `${USAGE_RESET[cur]}에 다시 채워져요`}`, act: "계정 관리", go: onManageModels }
+              : null;
+            if (!n) return null;
+            return (
+              <div role="alert" className="flex items-center gap-2 rounded-t-2xl" style={{ margin: "-8px -12px 8px", padding: "6px 6px 6px 12px", background: "#f8fafc", borderBottom: "1px solid #eef0f3" }}>
+                <CircleAlert size={15} color="#d97706" strokeWidth={2} className="shrink-0" aria-hidden />
+                <p className="flex-1 min-w-0" style={{ fontSize: editorType.caption, lineHeight: "18px", fontWeight: 500, color: "#1e293b", wordBreak: "keep-all" }}>{n.text}</p>
+                {n.go && (
+                  <button type="button" onClick={n.go} className="shrink-0 whitespace-nowrap rounded-md px-2 h-7 hover:bg-[#eef3ff] outline-none focus-visible:ring-2 focus-visible:ring-[#4f7bff]" style={{ fontSize: editorType.caption, fontWeight: 700, color: color.brand }}>
+                    {n.act}
+                  </button>
+                )}
+              </div>
+            );
+          })()}
           <div className="flex flex-wrap gap-1 mb-2">
             {context ? (
               <span className="inline-flex items-center gap-1 rounded-md px-2 h-6 max-w-full" style={{ background: color.surface.accent, fontSize: editorType.caption, color: color.brand, fontWeight: 600 }}>
@@ -341,6 +417,7 @@ export function AiAssistantPanel({
           <textarea
             rows={2} value={input}
             onChange={(e) => setInput(e.target.value)}
+            onFocus={() => { if (!model) setConnWarn(true); }}
             onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
             onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); addFiles(e.clipboardData.files); } }}
             placeholder={running ? (queue.length ? "더 적으면 대기열 뒤에 붙어요" : "다음에 할 일을 적으면 지금 일이 끝난 뒤 보내요") : "무엇을 할까요?"}
@@ -349,19 +426,19 @@ export function AiAssistantPanel({
             style={{ ...f, fontSize: editorType.chat, lineHeight: "24px", color: "#111827", outline: "none", boxShadow: "none" }}
           />
           <div className="relative flex items-center gap-1 mt-0.5" data-ai-menu>
-            <IconTooltip label="첨부: 파일 · 프로젝트 파일 · 선택 영역" side="top"><button type="button" aria-label="첨부" aria-expanded={menu === "plus"} onClick={() => setMenu(menu === "plus" ? null : "plus")} className="size-8 rounded-full flex items-center justify-center hover:bg-black/[0.05] outline-none focus-visible:ring-2 focus-visible:ring-[#4f7bff]">
+            <IconTooltip label="첨부: 파일, 다른 대화, 프로젝트 자료" side="top"><button type="button" aria-label="첨부" aria-expanded={menu === "plus"} onClick={() => setMenu(menu === "plus" ? null : "plus")} className="size-8 rounded-full flex items-center justify-center hover:bg-black/[0.05] outline-none focus-visible:ring-2 focus-visible:ring-[#4f7bff]">
               <Plus size={17} color="#334155" />
             </button></IconTooltip>
             {/* 실행 방식(자동 / 계획 먼저) 칩은 뺐다(2026-11-19 사용자 "원래 없던 기능"): 보내면 늘 바로 작업한다 */}
-            <IconTooltip label={model ? `AI 모델: ${panelModelLabel(model)}` : "연결된 AI가 없어요"} side="top"><button type="button" aria-label={model ? `AI 모델 ${panelModelLabel(model)}` : "AI 연결 안 됨"} aria-expanded={menu === "model"} onClick={() => setMenu(menu === "model" ? null : "model")} className="flex items-center gap-1 rounded-full px-2 h-8 min-w-0 hover:bg-black/[0.05] outline-none focus-visible:ring-2 focus-visible:ring-[#4f7bff]" style={{ fontSize: editorType.label, color: model ? "#334155" : "#b45309", fontWeight: 600 }}>
-              <Sparkles size={12} className="shrink-0" /><span className="truncate" style={{ maxWidth: 88 }}>{model ? panelModelLabel(model, true) : "AI 연결 안 됨"}</span><ChevronDown size={11} color="#94a3b8" className="shrink-0" />
+            <IconTooltip label={model ? `AI 모델: ${panelModelLabel(model)}` : "연결된 AI가 없어요. 눌러서 이유를 확인해 주세요"} side="top"><button type="button" aria-label={model ? `AI 모델 ${panelModelLabel(model)}` : "AI 연결 안 됨"} aria-expanded={menu === "model"} onClick={() => setMenu(menu === "model" ? null : "model")} className="flex items-center gap-1 rounded-full px-2 h-8 min-w-0 hover:bg-black/[0.05] outline-none focus-visible:ring-2 focus-visible:ring-[#4f7bff]" style={{ fontSize: editorType.label, color: model ? "#334155" : "#64748b", fontWeight: 600 }}>
+              {model ? <Sparkles size={12} className="shrink-0" /> : <span aria-hidden className="size-1.5 rounded-full shrink-0" style={{ background: "#f59e0b" }} />}<span className="truncate" style={{ maxWidth: 88 }}>{model ? panelModelLabel(model, true) : "AI 연결 안 됨"}</span><ChevronDown size={11} color="#94a3b8" className="shrink-0" />
             </button></IconTooltip>
             {running && !input.trim() ? (
               <IconTooltip label="작업 중지 (그린 데까지는 남아요)" side="top"><button type="button" aria-label="작업 중지" onClick={() => { cancelRef.current = true; }} className="ml-auto size-8 rounded-full flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#4f7bff]" style={{ background: color.brand }}>
                 <Square size={12} color="#fff" fill="#fff" />
               </button></IconTooltip>
             ) : (
-              <IconTooltip label={running ? "대기열에 추가 (Enter)" : "보내기 (Enter)"} side="top"><button type="button" aria-label={running ? "대기열에 추가" : "보내기"} disabled={!input.trim()} onClick={() => send()} className="ml-auto size-8 rounded-full flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#4f7bff]" style={{ background: input.trim() ? color.brand : "#c7d2fe" }}>
+              <IconTooltip label={running ? "대기열에 추가 (Enter)" : "보내기 (Enter)"} side="top"><button type="button" aria-label={running ? "대기열에 추가" : "보내기"} disabled={!input.trim()} aria-disabled={!model || undefined} onClick={() => send()} className="ml-auto size-8 rounded-full flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#4f7bff]" style={{ background: input.trim() && model ? color.brand : input.trim() ? "#cbd5e1" : "#c7d2fe" }}>
                 <ArrowUp size={16} color="#fff" strokeWidth={2.2} />
               </button></IconTooltip>
             )}
@@ -377,10 +454,15 @@ export function AiAssistantPanel({
                   <Paperclip size={16} color="#475569" className="mt-0.5 shrink-0" />
                   <span className="min-w-0 flex-1"><span className="block" style={{ fontSize: editorType.body, color: "#111827" }}>파일 올리기</span><span className="block" style={{ fontSize: editorType.caption, color: "#64748b" }}>이번 요청에만 붙여요. 끌어다 놓아도 돼요</span></span>
                 </button>
+                {/* 2026-12-04 순서: 자주 쓰는 순(파일 올리기 → 프로젝트 자료 → 다른 대화 가져오기) */}
                 <button type="button" className={menuItem} style={{ alignItems: "flex-start" }} onClick={() => { setMenu(null); if (projectCount > 0) setProjectOpen(true); else projFileRef.current?.click(); }}>
                   {projectCount > 0 ? <FolderOpen size={16} color="#475569" className="mt-0.5 shrink-0" /> : <FolderPlus size={16} color="#475569" className="mt-0.5 shrink-0" />}
                   <span className="min-w-0 flex-1"><span className="block" style={{ fontSize: editorType.body, color: "#111827" }}>프로젝트 자료</span><span className="block" style={{ fontSize: editorType.caption, color: "#64748b" }}>이 파일에서 AI가 매번 참고해요</span></span>
                   {projectCount > 0 && <span className="mt-0.5 shrink-0 inline-flex items-center gap-0.5" style={{ fontSize: editorType.caption, fontWeight: 600, color: "#475569" }}>{projectCount}개<ChevronRight size={12} color="#94a3b8" /></span>}
+                </button>
+                <button type="button" className={menuItem} style={{ alignItems: "flex-start" }} onClick={() => { setMenu(null); setImportOpen(true); }}>
+                  <MessagesSquare size={16} color="#475569" className="mt-0.5 shrink-0" />
+                  <span className="min-w-0 flex-1"><span className="block" style={{ fontSize: editorType.body, color: "#111827" }}>다른 대화 가져오기</span><span className="block" style={{ fontSize: editorType.caption, color: "#64748b" }}>저장된 대화를 이번 요청에 붙여요</span></span>
                 </button>
                 {onAttachSelection && context && <button
                   type="button" className={menuItem}
@@ -391,12 +473,15 @@ export function AiAssistantPanel({
               </div>
             )}
             {menu === "model" && (
-              <div className="absolute left-0 right-0 bottom-10 z-30 bg-white rounded-xl py-1 max-h-[340px] overflow-y-auto ui-scroll" style={menuStyle} role="menu" aria-label="AI 모델">
+              <div className="absolute left-0 right-0 bottom-10 z-30 bg-white rounded-xl py-1 max-h-[min(440px,60vh)] overflow-y-auto ui-scroll" style={menuStyle} role="menu" aria-label="AI 모델">
                 {/* 2026-11-27: 설정 › AI 연결과 같은 목록. 연결된 AI의 모델만, 이전 세대 모델은 설정에서만 */}
                 {(["codex", "claude"] as AgentId[]).filter((a) => conn.connected[a]).map((a, gi) => (
                   <div key={a}>
                     {gi > 0 && <div className="h-px my-1" style={{ background: "#f1f5f9" }} />}
-                    <p style={{ fontSize: editorType.caption, fontWeight: 700, color: "#64748b", padding: "8px 12px 2px" }}>{AGENT_NAME[a]}</p>
+                    <p className="flex items-center gap-1.5" style={{ fontSize: editorType.caption, fontWeight: 700, color: "#64748b", padding: "8px 12px 2px" }}>
+                      {AGENT_NAME[a]}
+                      {usageLow(conn, a) !== null && <span className="inline-flex items-center gap-1" style={{ fontWeight: 500 }}><span aria-hidden className="size-1.5 rounded-full" style={{ background: "#f59e0b" }} />사용량 {usageLow(conn, a)}% 남음</span>}
+                    </p>
                     {(a === "codex" ? CODEX_MODELS.filter((m) => !m.legacy) : CLAUDE_MODELS).map((m) => {
                       const id = panelModelId(a, m.id);
                       return (
@@ -405,7 +490,7 @@ export function AiAssistantPanel({
                             <span className="flex items-center gap-1.5" style={{ fontSize: editorType.body, fontWeight: 600, color: "#111827" }}>
                               {m.label}{m.recommended && <span className="rounded-full px-1.5" style={{ fontSize: 10.5, fontWeight: 700, color: color.brand, background: color.surface.accent }}>추천</span>}
                             </span>
-                            <span className="block" style={{ fontSize: editorType.caption, color: "#64748b", wordBreak: "keep-all" }}>{m.desc}</span>
+                            <span className="block truncate" style={{ fontSize: editorType.caption, color: "#64748b" }} title={m.desc}>{m.short ?? m.desc}</span>
                           </span>
                           {model === id && <Check size={14} color={color.brand} className="shrink-0" />}
                         </button>
@@ -413,14 +498,38 @@ export function AiAssistantPanel({
                     })}
                   </div>
                 ))}
-                {!conn.connected.codex && !conn.connected.claude && (
-                  <p style={{ fontSize: editorType.caption, color: "#64748b", padding: "10px 12px", lineHeight: 1.5 }}>연결된 AI가 없어요. 설정에서 Codex나 Claude Code에 로그인해 주세요.</p>
-                )}
+                {/* 2026-12-04: 끊긴 쪽도 이름은 남기고 상태를 점과 회색 글자로(설정 › AI 연결 줄과 같은 모양).
+                    오른쪽 글자는 상태마다 할 일(설치하기, 로그인, 다시 로그인, 다른 계정으로, 다시 시도). 누르면 설정 › AI 연결.
+                    로그인 중, 확인 중은 기다리는 중이라 누를 수 없다. 둘 다 끊겨도 두 줄 다 보여 왜 안 되는지 알 수 있게 */}
+                {(["codex", "claude"] as AgentId[]).filter((a) => !conn.connected[a]).map((a, i) => {
+                  const st = agentStatus(conn, a);
+                  const act = STATUS_ACTION[st];
+                  const dot = STATUS_DOT[st];
+                  const body = (
+                    <>
+                      <span className="flex-1 min-w-0">
+                        <span className="block" style={{ fontSize: editorType.caption, fontWeight: 700, color: "#64748b" }}>{AGENT_NAME[a]}</span>
+                        <span className="flex items-center gap-1.5" style={{ fontSize: editorType.caption, color: "#64748b", marginTop: 2 }}>
+                          <span aria-hidden className={`size-1.5 rounded-full shrink-0${dot.pulse ? " animate-pulse" : ""}`} style={{ background: dot.dot }} />{lostText(conn, a)}
+                        </span>
+                      </span>
+                      {act && <span className="shrink-0 inline-flex items-center gap-0.5" style={{ fontSize: editorType.caption, fontWeight: 600, color: "#334155" }}>{act}<ChevronRight size={12} color="#94a3b8" /></span>}
+                    </>
+                  );
+                  return (
+                    <div key={`lost-${a}`}>
+                      {(i > 0 || conn.connected.codex || conn.connected.claude) && <div className="h-px my-1" style={{ background: "#f1f5f9" }} />}
+                      {act && onManageModels
+                        ? <button type="button" className={menuItem} onClick={() => { setMenu(null); onManageModels(); }}>{body}</button>
+                        : <div className={menuItem} style={{ cursor: "default" }}>{body}</div>}
+                    </div>
+                  );
+                })}
                 {onManageModels && (
                   <>
                     <div className="h-px my-1" style={{ background: "#f1f5f9" }} />
                     <button type="button" className={menuItem} onClick={() => { setMenu(null); onManageModels(); }}>
-                      <span className="flex-1" style={{ fontSize: editorType.label, fontWeight: 600, color: color.brand }}>AI 연결 설정</span><ChevronRight size={13} color={color.brand} />
+                      <span className="flex-1" style={{ fontSize: editorType.label, fontWeight: 600, color: "#334155" }}>AI 연결 설정</span><ChevronRight size={13} color="#94a3b8" />
                     </button>
                   </>
                 )}
@@ -431,6 +540,17 @@ export function AiAssistantPanel({
         <input ref={fileRef} type="file" multiple className="sr-only" tabIndex={-1} onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
       </div>
 
+      {importOpen && (
+        <ImportChatDialog
+          attachedIds={attachments.filter((a) => a.kind === "chat").map((a) => a.id)}
+          onPick={(c) => {
+            if (attachments.length >= MAX_ATTACH) { showToast(`한 번에 ${MAX_ATTACH}개까지 첨부할 수 있어요.`, "error"); return; }
+            setAttachments((l) => [...l, { id: c.id, name: c.title, size: 0, kind: "chat" }]);
+            requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="딸깍 AI에게 요청"]')?.focus());
+          }}
+          onClose={() => setImportOpen(false)}
+        />
+      )}
       {projectOpen && (
         <ProjectSheet
           instructions={instructions} setInstructions={setInstructions} files={projectFiles}
@@ -549,10 +669,10 @@ function BriefCard({ brief, onSend, defaultOpen = false, onClose, onOpenChange, 
  */
 function Suggestions({ items, onPick }: { items: string[]; onPick: (s: string) => void }) {
   if (!items.length) return null;
-  // 예전 칩 모양으로 되돌림(2026-11-20): 글자 길이만큼의 테두리 버튼, 라벨 "이렇게 시켜 보세요"
+  // 예전 칩 모양으로 되돌림(2026-11-20): 글자 길이만큼의 테두리 버튼.
+  // 2026-12-04 사용자 요청: 라벨 "이렇게 시켜 보세요"와 위의 "사용할 수 있는 명령 N개" 배지를 뺐다(칩만으로 예시인 게 보인다)
   return (
     <div className="flex flex-col gap-2 mt-4" data-onboarding="ai-suggest">
-      <p style={{ fontSize: editorType.caption, fontWeight: 600, color: "#64748b" }}>이렇게 시켜 보세요</p>
       {items.map((s) => (
         <button key={s} type="button" onClick={() => onPick(s)} className="self-start text-left rounded-lg px-3 py-2 hover:bg-[#eef2ff] outline-none focus-visible:ring-2 focus-visible:ring-[#4f7bff]" style={{ fontSize: editorType.label, color: "#334155", border: "1px solid #e5e7eb", wordBreak: "keep-all" }}>
           {s}
@@ -563,9 +683,9 @@ function Suggestions({ items, onPick }: { items: string[]; onPick: (s: string) =
 }
 
 function AttachChip({ a, onRemove }: { a: AiAttachment; onRemove?: () => void }) {
-  const Icon = a.kind === "image" || a.kind === "selection" ? ImageIcon : FileText;
+  const Icon = a.kind === "image" || a.kind === "selection" ? ImageIcon : a.kind === "chat" ? MessagesSquare : FileText;
   return (
-    <span className="inline-flex items-center gap-1 rounded-md pl-1 pr-2 h-6 max-w-[200px]" style={{ background: "#f3f4f6", fontSize: editorType.caption, color: "#334155" }} title={`${a.name} · ${fmtSize(a.size)}`}>
+    <span className="inline-flex items-center gap-1 rounded-md pl-1 pr-2 h-6 max-w-[200px]" style={{ background: "#f3f4f6", fontSize: editorType.caption, color: "#334155" }} title={a.kind === "chat" ? `대화: ${a.name}` : `${a.name} · ${fmtSize(a.size)}`}>
       {a.url ? <img src={a.url} alt="" className="size-4 rounded object-cover shrink-0" /> : <Icon size={12} className="shrink-0" />}
       <span className="truncate">{a.name}</span>
       {onRemove && <button type="button" aria-label={`${a.name} 빼기`} onClick={onRemove} className="shrink-0"><X size={11} /></button>}
@@ -573,8 +693,38 @@ function AttachChip({ a, onRemove }: { a: AiAttachment; onRemove?: () => void })
   );
 }
 
-function AiTurn({ m, onRunPlan, onCancelPlan, onShow }: { m: AiMsg; isLatest: boolean; onRunPlan: () => void; onCancelPlan: () => void; onShow?: (r: AiResult) => void }) {
+function AiTurn({ m, onRunPlan, onCancelPlan, onShow, onContinue, onLogin }: { m: AiMsg; isLatest: boolean; onRunPlan: () => void; onCancelPlan: () => void; onShow?: (r: AiResult) => void; onContinue?: (other: AgentId) => void; onLogin?: () => void }) {
   const [open, setOpen] = useState(false);
+  const conn = useAiConnection();
+  if (m.status === "lost") {
+    // 2026-12-04 AI 연결 끊김 3단계: 멈춘 자리에 이유와 다음 할 일. 한 데까지는 남는다
+    const a = m.lostAgent ?? "codex";
+    const other: AgentId = a === "codex" ? "claude" : "codex";
+    const r = conn.lostReason?.[a];
+    const why = r === "expired" ? "로그인이 풀려서" : r === "limit" ? "사용량을 다 써서" : "연결이 끊겨서";
+    return (
+      // 노란 칸과 경고 아이콘 대신 다른 답 카드와 같은 흰 칸 + 주황 점(2026-12-04 사용자 "AI 디자인 같다")
+      <div className="rounded-2xl" style={{ border: "1px solid #eef0f3", padding: 16 }} role="status">
+        <p className="flex items-center gap-2" style={{ fontSize: editorType.body, fontWeight: 700, color: "#111827" }}>
+          <span aria-hidden className="size-1.5 rounded-full shrink-0" style={{ background: "#f59e0b" }} />{AGENT_SHORT[a]} {why} 여기서 멈췄어요
+        </p>
+        <p style={{ fontSize: editorType.caption, color: "#64748b", marginTop: 4 }}>{m.steps.length ? `단계 ${m.steps.length}개까지 한 내용은 그대로 남아 있어요.` : "아직 바뀐 내용은 없어요."}</p>
+        {m.steps.length > 0 && (
+          <ul className="mt-2 flex flex-col gap-1.5">
+            {m.steps.map((s, i) => <li key={i} className="flex items-center gap-2" style={{ fontSize: editorType.caption, color: "#374151" }}><Check size={12} color="#94a3b8" />{s}</li>)}
+          </ul>
+        )}
+        <div className="flex flex-wrap gap-2 mt-3">
+          {conn.connected[other] && onContinue && (
+            <button type="button" onClick={() => onContinue(other)} className="rounded-lg px-3 h-8 outline-none focus-visible:ring-2 focus-visible:ring-[#4f7bff]" style={{ background: "#111827", color: "#fff", fontSize: editorType.label, fontWeight: 600 }}>{AGENT_NAME[other]}가 이어서 하기</button>
+          )}
+          {onLogin && (
+            <button type="button" onClick={onLogin} className="rounded-lg px-3 h-8 bg-white border border-[#e5e7eb] outline-none focus-visible:ring-2 focus-visible:ring-[#4f7bff]" style={{ fontSize: editorType.label, fontWeight: 600, color: "#334155" }}>{r === "limit" ? "다른 계정으로 로그인" : "다시 로그인"}</button>
+          )}
+        </div>
+      </div>
+    );
+  }
   if (m.status === "plan" || m.status === "cancelled") {
     return (
       <div className="rounded-2xl" style={{ border: "1px solid #eef0f3", padding: 16 }}>
@@ -643,11 +793,11 @@ function AiTurn({ m, onRunPlan, onCancelPlan, onShow }: { m: AiMsg; isLatest: bo
           <ChevronRight size={14} color="#94a3b8" className="shrink-0" />
         </button>
       )}
-      {/* 바닥 줄 — 쓴 크레딧(조용히). 되돌리기는 뺐다(2026-11-20 사용자 "필요 없어 보인다": ⌘Z와 버전 기록으로 되돌린다) */}
-      {(r.credit > 0 || m.req.model) && !r.clarify && (
+      {/* 바닥 줄: 만든 모델(조용히). Codex · Claude 구독으로 돌아서 크레딧은 적지 않는다(2026-12-04). 되돌리기는 뺐다(2026-11-20 사용자 "필요 없어 보인다": ⌘Z와 버전 기록으로 되돌린다) */}
+      {isConnectionModel(m.req.model) && !r.clarify && (
         <div className="flex items-center gap-2" style={{ fontSize: editorType.caption, color: "#94a3b8" }}>
           {/* 무엇으로 만들었는지 남긴다(docs/ai-models.md "2-4") */}
-          <span>{isConnectionModel(m.req.model) ? `${panelModelLabel(m.req.model!)} · ` : ""}{r.credit > 0 ? `크레딧 ${r.credit.toLocaleString()} 사용` : "크레딧 안 씀"}</span>
+          <span>{panelModelLabel(m.req.model!)}</span>
         </div>
       )}
     </div>

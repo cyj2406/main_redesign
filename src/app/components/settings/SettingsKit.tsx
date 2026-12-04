@@ -117,11 +117,20 @@ export function SettingsField({ label, changed, hint, className = "", style, ...
 }
 
 /** 연결됨 같은 상태 표시 — 초록 쌍은 AI 모델 탭 "내 키" 배지와 같은 값 */
-export function StatusPill({ tone, children }: { tone: "success" | "neutral"; children: ReactNode }) {
-  const t = tone === "success" ? { bg: "#ecfdf5", fg: "#047857", dot: "#10b981" } : { bg: "#f1f5f9", fg: "#475569", dot: "#94a3b8" };
+const PILL = {
+  success: { bg: "#ecfdf5", fg: "#047857", dot: "#10b981" },
+  neutral: { bg: "#f1f5f9", fg: "#475569", dot: "#94a3b8" },
+  /** 로그인 풀림, 사용량 다 씀처럼 사람이 손보면 되는 상태(2026-12-04) */
+  warning: { bg: "#fffbeb", fg: "#b45309", dot: "#f59e0b" },
+  /** 연결 실패처럼 오류(2026-12-04) */
+  danger: { bg: "#fef2f2", fg: "#b91c1c", dot: "#ef4444" },
+} as const;
+
+export function StatusPill({ tone, children, pulse }: { tone: keyof typeof PILL; children: ReactNode; pulse?: boolean }) {
+  const t = PILL[tone];
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 whitespace-nowrap" style={{ ...f, fontSize: 12, fontWeight: 600, background: t.bg, color: t.fg }}>
-      <span className="size-1.5 rounded-full" style={{ background: t.dot }} />{children}
+      <span className={`size-1.5 rounded-full${pulse ? " animate-pulse" : ""}`} style={{ background: t.dot }} />{children}
     </span>
   );
 }

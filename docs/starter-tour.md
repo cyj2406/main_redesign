@@ -45,6 +45,6 @@
 ## 코드
 - `onboarding/starterTour.ts`: 단계 상태(홈 → 편집기를 넘나들어 모듈 상태), 힌트 플래그
 - `onboarding/Coachmark.tsx`: 스포트라이트 + 말풍선(밝힌 자리 클릭 가능, 반짝임 `data-starter-pulse`). `tip`이면 어둡게 하지 않는다(4단계 공유). 머리줄은 늘 "n/전체"
-- `onboarding/StarterHome.tsx`: 1단계(`variant` a: `data-onboarding="editor-row"`, b: `new-row`)
+- `onboarding/StarterHome.tsx`: 1단계(홈 기능 격자 `data-onboarding="office-group"`, HWP 버튼 반짝임)
 - `doceditor/DocEditor.tsx`: 2, 3, 4단계와 파란 점 힌트(`data-onboarding="tpl-panel"`, AI 입력창 `data-onboarding="ai-composer"`), 공유 마무리 말풍선(상단 [공유] `data-onboarding="share"`, `editor-shell/EditorHeader.tsx`)
 - 홈 기능 격자 오피스 스위트 묶음 `data-onboarding="office-group"`, 애니메이션은 `styles/theme.css`

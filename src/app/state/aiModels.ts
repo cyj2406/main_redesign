@@ -55,8 +55,8 @@ export function modelLabel(id: ModelId, short = false): string {
 /** 기준 크레딧 → 이 모델로 쓸 크레딧. 내 키는 0 */
 export function creditFor(id: ModelId | undefined, base: number): number {
   if (!id) return base;
-  // 2026-11-27: 패널 모델이 설정 › AI 연결(Codex · Claude Code) 기준으로 바뀌었다. 모델별 배율은 아직 없어 기준 그대로
-  if (id.startsWith("codex:") || id.startsWith("claude:")) return base;
+  // 2026-12-04: Codex · Claude Code는 사용자 구독 사용량으로 돈다. 딸깍 크레딧은 쓰지 않는다(남은 사용량으로 안내)
+  if (id.startsWith("codex:") || id.startsWith("claude:")) return 0;
   if (isOwnKey(id)) return 0;
   const t = TIERS.find((x) => `ddalkkak:${x.id}` === id) ?? TIERS[1];
   return Math.max(1, Math.round(base * t.multiplier));
