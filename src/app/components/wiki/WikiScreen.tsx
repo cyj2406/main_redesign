@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { BookOpen, Clock, FileText, Home, Library, Link2, List, MoreHorizontal, Network, Search, Shuffle, Sparkles, Tag } from "lucide-react";
+import { ArrowUp, BookOpen, ChevronLeft, Clock, FileText, History, Home, Library, Link2, List, Loader2, MoreHorizontal, Network, PenLine, Search, Shuffle, Sparkles, Tag } from "lucide-react";
 
 import { Badge } from "@/app/components/common/Badge";
+import { Button } from "@/app/components/common/Button";
 import { IconButton } from "@/app/components/common/IconButton";
 import { showToast } from "@/app/components/common/Toast";
+import { SettingsToggle } from "@/app/components/settings/SettingsKit";
 import { color, f, radius, shadow } from "@/app/styleTokens";
 
 import { WikiEdit, WikiHistory } from "./WikiEdit";
@@ -73,35 +75,13 @@ export function WikiScreen({ onCompanyAdmin }: { onCompanyAdmin?: () => void }) 
   const scrollRef = useRef<HTMLDivElement>(null);
   const go = (v: WikiView) => { setView(v); scrollRef.current?.scrollTo({ top: 0 }); };
   const openDoc = (id: string) => go({ k: "doc", id });
-  /** 편집과 변경 이력 탭이 고를 문서: 지금 보는 문서, 없으면 목차(index) */
-  const currentDoc = view.k === "doc" || view.k === "edit" || view.k === "history" ? view.id : "index";
-  const tab = view.k === "ontology" ? "ontology" : view.k === "edit" ? "edit" : view.k === "history" ? "history" : null;
 
   return (
     <main className="flex-1 min-h-0 flex flex-col" style={{ background: color.surface.subtle }}>
-      <WikiBar store={store} go={go} openDoc={openDoc} />
-      {/* 탭 */}
-      <div className="shrink-0 bg-white flex items-end gap-1 px-4 md:px-6 overflow-x-auto" style={{ borderBottom: `1px solid ${color.border.default}`, scrollbarWidth: "none" }} role="tablist" aria-label="위키 메뉴">
-        {([
-          ["ontology", "온톨로지", () => go({ k: "ontology" })],
-          ["edit", "편집", () => go({ k: "edit", id: currentDoc })],
-          ["history", "변경 이력", () => go({ k: "history", id: currentDoc })],
-          ["admin", "회사 관리", () => (onCompanyAdmin ? onCompanyAdmin() : showToast("회사 관리는 준비 중이에요."))],
-        ] as const).map(([key, label, on]) => {
-          const on_ = tab === key;
-          return (
-            <button key={key} type="button" role="tab" aria-selected={on_} onClick={on}
-              className={`h-11 px-3 shrink-0 relative rounded-t-md ${focusRing}`}
-              style={{ ...f, fontSize: 14, fontWeight: on_ ? 700 : 500, color: on_ ? color.text.primary : color.text.secondary }}>
-              {label}
-              {on_ && <span className="absolute left-3 right-3 bottom-0 h-[2px] rounded-full" style={{ background: color.text.primary }} />}
-            </button>
-          );
-        })}
-      </div>
+      <WikiBar store={store} view={view} go={go} openDoc={openDoc} onCompanyAdmin={onCompanyAdmin} />
       <div className="flex-1 min-h-0 flex">
         <WikiNav store={store} view={view} go={go} openDoc={openDoc} />
-        <div ref={scrollRef} className="flex-1 min-w-0 overflow-y-auto" style={{ scrollbarWidth: "thin" }}>
+        <div ref={scrollRef} className="ui-scroll flex-1 min-w-0 overflow-y-auto">
           {view.k === "main" && <WikiMain store={store} go={go} openDoc={openDoc} />}
           {view.k === "doc" && <WikiDocView store={store} id={view.id} go={go} openDoc={openDoc} />}
           {view.k === "recent" && <WikiRecent store={store} openDoc={openDoc} />}
@@ -110,6 +90,13 @@ export function WikiScreen({ onCompanyAdmin }: { onCompanyAdmin?: () => void }) 
           {view.k === "category" && <WikiCategory store={store} name={view.name} openDoc={openDoc} go={go} />}
           {view.k === "search" && <WikiSearch store={store} q={view.q} openDoc={openDoc} />}
           {view.k === "ontology" && <WikiOntology store={store} openDoc={openDoc} />}
+          {(view.k === "edit" || view.k === "history") && (
+            <div className="mx-auto w-full max-w-[1320px] px-4 md:px-8 pt-5 -mb-2">
+              <button type="button" onClick={() => openDoc(view.id)} className={`inline-flex items-center gap-1 h-8 pr-2 rounded-md hover:text-[#334155] ${focusRing}`} style={{ ...f, fontSize: 13.5, fontWeight: 600, color: color.text.secondary }}>
+                <ChevronLeft size={16} strokeWidth={2} aria-hidden />{docTitle(view.id)} 문서로
+              </button>
+            </div>
+          )}
           {view.k === "edit" && <WikiEdit key={view.id} store={store} id={view.id} onHistory={() => go({ k: "history", id: view.id })} openDoc={openDoc} />}
           {view.k === "history" && <WikiHistory key={view.id} store={store} id={view.id} onEdit={() => go({ k: "edit", id: view.id })} />}
         </div>
@@ -183,7 +170,7 @@ function WikiSearchBox({ store, go, openDoc, big = false }: { store: WikiStore; 
   );
 }
 
-function WikiBar({ store, go, openDoc }: { store: WikiStore; go: (v: WikiView) => void; openDoc: (id: string) => void }) {
+function WikiBar({ store, view, go, openDoc, onCompanyAdmin }: { store: WikiStore; view: WikiView; go: (v: WikiView) => void; openDoc: (id: string) => void; onCompanyAdmin?: () => void }) {
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -205,8 +192,10 @@ function WikiBar({ store, go, openDoc }: { store: WikiStore; go: (v: WikiView) =
         <span style={{ ...f, fontSize: 17, fontWeight: 700, letterSpacing: "-0.4px", color: color.text.primary }}>{WIKI_NAME}</span>
       </button>
       <Badge tone="brand">조직</Badge>
-      <div className="flex-1 min-w-0 hidden sm:flex"><WikiSearchBox store={store} go={go} openDoc={openDoc} /></div>
+      <div className="flex-1 min-w-0 flex"><WikiSearchBox store={store} go={go} openDoc={openDoc} /></div>
       <div className="flex items-center gap-1 ml-auto">
+        {/* 탭 줄을 없애면서(2026-12-04) 온톨로지는 머리 줄 아이콘으로. 왼쪽 목차가 숨는 좁은 화면에서도 바로 간다 */}
+        <IconButton aria-label="온톨로지" title="온톨로지" aria-pressed={view.k === "ontology"} onClick={() => go({ k: "ontology" })} className="size-9 flex items-center justify-center" style={view.k === "ontology" ? { background: color.surface.accent, color: color.brand } : undefined}><Network size={18} strokeWidth={1.8} /></IconButton>
         <IconButton aria-label="임의 문서" title="임의 문서" onClick={random} className="size-9 flex items-center justify-center"><Shuffle size={18} strokeWidth={1.8} /></IconButton>
         <IconButton aria-label="문서 목록" title="문서 목록" onClick={() => go({ k: "all" })} className="size-9 flex items-center justify-center"><List size={18} strokeWidth={1.8} /></IconButton>
         <div className="relative" ref={menuRef}>
@@ -214,6 +203,7 @@ function WikiBar({ store, go, openDoc }: { store: WikiStore; go: (v: WikiView) =
           {menu && (
             <div role="menu" className="absolute right-0 top-full mt-1.5 z-30 w-[180px] bg-white py-1.5" style={{ border: `1px solid ${color.border.default}`, borderRadius: 12, boxShadow: shadow.popover }}>
               {[
+                ["회사 관리", () => (onCompanyAdmin ? onCompanyAdmin() : showToast("회사 관리는 준비 중이에요."))],
                 ["새로 고침", () => showToast("위키를 새로 불러왔어요.")],
                 ["위키 내리기", () => showToast("위키 내리기는 준비 중이에요.")],
               ].map(([label, on]) => (
@@ -244,7 +234,7 @@ function WikiNav({ store, view, go, openDoc }: { store: WikiStore; view: WikiVie
   const ic = (C: typeof Home) => <C size={16} strokeWidth={1.8} aria-hidden />;
   const cap = (t: string) => <p className="px-2.5 pt-5 pb-1.5" style={{ ...f, fontSize: 12, fontWeight: 600, color: color.text.muted }}>{t}</p>;
   return (
-    <nav aria-label="위키 목차" className="hidden lg:block w-[232px] shrink-0 overflow-y-auto bg-white px-2 pb-8" style={{ borderRight: `1px solid ${color.border.default}`, scrollbarWidth: "thin" }}>
+    <nav aria-label="위키 목차" className="ui-scroll hidden lg:block w-[232px] shrink-0 overflow-y-auto bg-white px-2 pb-8" style={{ borderRight: `1px solid ${color.border.default}` }}>
       {cap("둘러보기")}
       {item(view.k === "ontology", ic(Network), "온톨로지", () => go({ k: "ontology" }))}
       {item(view.k === "main", ic(Home), "대문", () => go({ k: "main" }))}
@@ -284,23 +274,17 @@ function WikiMain({ store, go, openDoc }: { store: WikiStore; go: (v: WikiView) 
         <p style={{ ...f, fontSize: 13, fontWeight: 600, color: color.brand }}>회사 위키</p>
         <h1 className="mt-1" style={{ ...f, fontSize: 30, fontWeight: 800, letterSpacing: "-1px", color: color.text.primary }}>{WIKI_NAME}</h1>
         <div className="mt-2"><Meta items={[`문서 ${store.docs.length}개`, `출처 ${WIKI_SOURCE_COUNT}개`, `마지막 기록 ${WIKI_LAST_LOG}`]} /></div>
-        <div className="mt-5"><WikiSearchBox store={store} go={go} openDoc={openDoc} big /></div>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => openDoc(WIKI_FIRST_READ)}
-            className={`h-9 px-3.5 rounded-full flex items-center gap-1.5 hover:bg-[#f8fafc] ${focusRing}`}
-            style={{ ...f, fontSize: 13.5, fontWeight: 600, color: color.text.primary, border: `1px solid ${color.border.default}`, background: "#fff" }}>
-            <BookOpen size={15} strokeWidth={1.8} color={color.brand} aria-hidden />먼저 읽기
-            <span style={{ fontWeight: 500, color: color.text.secondary }}>{docTitle(WIKI_FIRST_READ)}</span>
-          </button>
-          <button type="button" role="switch" aria-checked={store.aiRef}
-            onClick={() => { store.setAiRef(!store.aiRef); showToast(store.aiRef ? "이제 AI가 이 위키를 참고하지 않아요." : "이제 AI가 이 위키를 참고해요."); }}
-            className={`h-9 px-3.5 rounded-full flex items-center gap-1.5 ${focusRing}`}
-            style={{ ...f, fontSize: 13.5, fontWeight: 600, color: store.aiRef ? "#047857" : color.text.secondary, border: `1px solid ${store.aiRef ? "#6ee7b7" : color.border.default}`, background: store.aiRef ? "#ecfdf5" : "#fff" }}>
-            <Sparkles size={15} strokeWidth={1.8} aria-hidden />AI 참고 {store.aiRef ? "켜짐" : "꺼짐"}
-            <span className="hidden md:inline" style={{ fontWeight: 500, fontSize: 12.5, opacity: 0.85 }}>
-              {store.aiRef ? "채팅과 편집기 AI가 묻지 않아도 이 위키를 읽고 인용해요" : "켜면 채팅과 편집기 AI가 이 위키를 읽고 인용해요"}
-            </span>
-          </button>
+        <div className="mt-6"><WikiAsk store={store} openDoc={openDoc} /></div>
+        {/* AI 참고: 켜고 끄는 일이라 설정 화면과 같은 스위치(2026-12-04, 예전엔 초록 알약 버튼) */}
+        <div className="mt-6 pt-5 flex items-center justify-between gap-4" style={{ borderTop: `1px solid ${color.surface.hover}` }}>
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5" style={{ ...f, fontSize: 14, fontWeight: 600, color: color.text.primary }}><Sparkles size={15} strokeWidth={1.8} color={color.brand} aria-hidden />AI가 이 위키 참고하기</p>
+            <p className="mt-0.5" style={{ ...f, fontSize: 13, color: color.text.secondary, wordBreak: "keep-all" }}>
+              {store.aiRef ? "채팅과 편집기 AI가 따로 말하지 않아도 이 위키를 읽고 출처와 함께 답해요." : "꺼져 있어요. 켜면 채팅과 편집기 AI가 이 위키를 읽고 답해요."}
+            </p>
+          </div>
+          <SettingsToggle label="AI가 이 위키 참고하기" checked={store.aiRef}
+            onChange={(v) => { store.setAiRef(v); showToast(v ? "이제 AI가 이 위키를 참고해요." : "이제 AI가 이 위키를 참고하지 않아요."); }} />
         </div>
       </section>
 
@@ -351,6 +335,120 @@ function WikiMain({ store, go, openDoc }: { store: WikiStore; go: (v: WikiView) 
         </aside>
       </div>
     </Wrap>
+  );
+}
+
+/* ───────── 위키에 물어보기(2026-12-04) ───────── */
+
+const ASK_SAMPLES = ["회사 연락처가 뭐예요?", "특허는 몇 건 있어요?", "딸깍은 언제 열었어요?"];
+const STOP = new Set(["뭐예요", "뭐야", "언제", "어디", "몇", "있어요", "있어", "알려줘", "알려", "주세요", "어떻게", "했어요", "열었어요", "무엇", "누구", "건", "우리", "회사"]);
+/** 질문 낱말: 끝의 조사를 떼고, 뜻 없는 말은 뺀다 */
+function askWords(q: string) {
+  return q.replace(/[?？!.,]/g, " ").split(/\s+/).map((w) => w.replace(/(은|는|이|가|을|를|의|에|에서|으로|로|와|과|도|야)$/, "")).filter((w) => w.length > 1 && !STOP.has(w));
+}
+const clean = (t: string) => t.replace(/\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]/g, (_, x: string) => x.replace(/_/g, " ")).replace(/[*#>|`]/g, "").replace(/\s+/g, " ").trim();
+
+interface AskHit { id: string; line: string }
+/**
+ * 시안용 답: 질문 낱말이 가장 많이 든 문장을 문서마다 하나씩 골라 최대 3개 보여 주고 출처 문서를 붙인다.
+ * 실제 서비스에서는 AI가 위키를 읽고 답을 지어 쓰고, 출처 표시는 같은 모양으로 남는다.
+ */
+function askWiki(store: WikiStore, q: string): AskHit[] {
+  const words = askWords(q);
+  if (!words.length) return [];
+  // 문서마다 쓸 만한 문장: 제목 줄(#)과 링크만 있는 짧은 줄은 뺀다
+  const docLines = store.docs.map((d) => ({
+    id: d.id,
+    lines: [d.summary, ...(d.infobox?.rows.map(([k, v]) => `${k}: ${v}`) ?? []), ...store.textOf(d.id).split(/\n|(?<=다\.|요\.)\s/).filter((l) => !/^\s*#/.test(l))]
+      .map(clean).filter((l) => l.length >= 14 && l.length < 220),
+  }));
+  // 드문 낱말일수록 무겁게(여러 문장에 흔한 "대표" 보다 "연락처" 가 답을 가른다)
+  const all = docLines.flatMap((x) => x.lines);
+  const weight = Object.fromEntries(words.map((w) => [w, Math.log(1 + all.length / (1 + all.filter((l) => l.includes(w)).length))]));
+  const wantDate = /언제|날짜|며칠/.test(q);
+  const wantNum = /몇|얼마|개수|숫자/.test(q);
+  const scored = docLines.map(({ id, lines }) => {
+    let best = { line: "", score: 0 };
+    for (const line of lines) {
+      let score = words.reduce((sum, w) => sum + (line.includes(w) ? weight[w] : 0), 0);
+      if (!score) continue;
+      if (wantDate && /\d{4}-\d{2}(-\d{2})?|\d{4}년/.test(line)) score += 1.5;
+      if (wantNum && /\d+\s?(건|개|명|억|원|%)/.test(line)) score += 1.5;
+      if (score > best.score) best = { line, score };
+    }
+    return { id, ...best };
+  }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
+  const top = scored[0]?.score ?? 0;
+  return scored.filter((x) => x.score >= top * 0.75).slice(0, 3).map(({ id, line }) => ({ id, line }));
+}
+
+function WikiAsk({ store, openDoc }: { store: WikiStore; openDoc: (id: string) => void }) {
+  const [q, setQ] = useState("");
+  const [state, setState] = useState<{ q: string; hits: AskHit[] | null } | null>(null);
+  const ask = (text: string) => {
+    const t = text.trim();
+    if (!t) return;
+    setQ(t);
+    setState({ q: t, hits: null });
+    window.setTimeout(() => setState({ q: t, hits: askWiki(store, t) }), 700);
+  };
+  const busy = state !== null && state.hits === null;
+  return (
+    <div>
+      <form onSubmit={(e) => { e.preventDefault(); ask(q); }}
+        className="flex items-center gap-2 pl-4 pr-2 h-14 focus-within:ring-2 focus-within:ring-[#4f7bff]"
+        style={{ background: color.surface.default, border: `1px solid ${color.border.default}`, borderRadius: radius.control, boxShadow: shadow.card }}>
+        <Sparkles size={18} strokeWidth={1.8} color={color.brand} aria-hidden />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="위키에 물어보세요. 예: 우리 회사 사업자 번호가 뭐예요?" aria-label="위키에 물어보기"
+          className="field-inline flex-1 min-w-0 bg-transparent outline-none" style={{ outline: "none", boxShadow: "none", ...f, fontSize: 15, color: color.text.primary }} />
+        <Button type="submit" variant="primary" size="sm" disabled={!q.trim() || busy} aria-label="물어보기">
+          {busy ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <ArrowUp size={15} strokeWidth={2.2} aria-hidden />}물어보기
+        </Button>
+      </form>
+      {!state && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span style={{ ...f, fontSize: 13, color: color.text.secondary }}>이렇게 물어봐요</span>
+          {ASK_SAMPLES.map((x) => (
+            <button key={x} type="button" onClick={() => ask(x)} className={`h-8 px-3 rounded-full hover:bg-[#f1f5f9] ${focusRing}`}
+              style={{ ...f, fontSize: 13, fontWeight: 500, color: "#334155", boxShadow: `inset 0 0 0 1px ${color.border.default}`, background: color.surface.default }}>{x}</button>
+          ))}
+          <span className="mx-1 h-4 w-px" style={{ background: color.border.default }} aria-hidden />
+          <button type="button" onClick={() => openDoc(WIKI_FIRST_READ)} className={`inline-flex items-center gap-1 h-8 px-1 ${linkCls}`} style={{ ...f, fontSize: 13, fontWeight: 600, color: color.brand }}>
+            <BookOpen size={14} strokeWidth={1.8} aria-hidden />먼저 읽기: {docTitle(WIKI_FIRST_READ)}
+          </button>
+        </div>
+      )}
+      {state && (
+        <div className="mt-3 p-4 md:p-5" aria-live="polite" style={{ background: color.surface.subtle, borderRadius: radius.control, border: `1px solid ${color.surface.hover}` }}>
+          <div className="flex items-start justify-between gap-3">
+            <p style={{ ...f, fontSize: 13, fontWeight: 600, color: color.text.secondary }}>“{state.q}”</p>
+            <button type="button" onClick={() => { setState(null); setQ(""); }} className={`shrink-0 ${linkCls}`} style={{ ...f, fontSize: 12.5, fontWeight: 600, color: color.text.secondary }}>지우기</button>
+          </div>
+          {busy ? (
+            <p className="mt-2 flex items-center gap-2" style={{ ...f, fontSize: 14, color: color.text.secondary }}><Loader2 size={15} className="animate-spin" aria-hidden />위키 문서를 읽고 있어요</p>
+          ) : state.hits!.length ? (
+            <>
+              <p className="mt-2" style={{ ...f, fontSize: 14, fontWeight: 600, color: color.text.primary }}>위키에서 찾은 내용이에요.</p>
+              <ol className="mt-2 flex flex-col gap-2">
+                {state.hits!.map((h, i) => (
+                  <li key={h.id} className="flex gap-2.5" style={{ ...f, fontSize: 14, lineHeight: "22px", color: "#1e293b" }}>
+                    <span className="shrink-0 mt-[3px] size-4 rounded-full flex items-center justify-center" style={{ fontSize: 10.5, fontWeight: 700, color: color.brand, background: color.surface.accent }}>{i + 1}</span>
+                    <span className="min-w-0">{h.line}{" "}
+                      <button type="button" onClick={() => openDoc(h.id)} className={`inline-flex items-center gap-0.5 align-middle h-6 px-2 rounded-md hover:bg-[#dbe6ff] ${focusRing}`} style={{ fontSize: 12, fontWeight: 600, color: color.brand, background: color.surface.accent }}>
+                        <FileText size={12} strokeWidth={2} aria-hidden />{docTitle(h.id)}
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-3" style={{ ...f, fontSize: 12, color: color.text.muted }}>번호 옆 문서를 누르면 원문을 볼 수 있어요.</p>
+            </>
+          ) : (
+            <p className="mt-2" style={{ ...f, fontSize: 14, color: color.text.secondary }}>위키에서 관련 내용을 찾지 못했어요. 다른 낱말로 물어봐 주세요.</p>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -573,21 +671,14 @@ function WikiDocView({ store, id, go, openDoc }: { store: WikiStore; id: string;
     <Wrap wide>
       <h1 style={{ ...f, fontSize: 28, fontWeight: 800, letterSpacing: "-0.9px", lineHeight: "36px", color: color.text.primary }}>{d.heading ?? docTitle(d.id)}</h1>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => scrollTo("wiki-backlinks")} title="이 문서를 가리키는 문서"
-          className={`h-8 px-2.5 rounded-lg flex items-center gap-1.5 hover:bg-[#f1f5f9] ${focusRing}`}
-          style={{ ...f, fontSize: 13, fontWeight: 600, color: "#334155", border: `1px solid ${color.border.default}`, background: "#fff" }}>
+        <Button variant="secondary" size="sm" onClick={() => scrollTo("wiki-backlinks")} title="이 문서를 가리키는 문서" aria-label={`이 문서를 가리키는 문서 ${back.length}개`}>
           <Link2 size={14} strokeWidth={2} aria-hidden />{back.length}
-        </button>
-        <button type="button" onClick={() => showToast("원본 파일은 데스크톱 앱에서 열려요.")}
-          className={`h-8 px-2.5 rounded-lg flex items-center gap-1.5 hover:bg-[#f1f5f9] ${focusRing}`}
-          style={{ ...f, fontSize: 13, fontWeight: 600, color: "#334155", border: `1px solid ${color.border.default}`, background: "#fff" }}>
+        </Button>
+        <Button variant="secondary" size="sm" onClick={() => showToast("원본 파일은 데스크톱 앱에서 열려요.")}>
           <FileText size={14} strokeWidth={2} aria-hidden />원본 열기
-        </button>
-        <button type="button" onClick={() => go({ k: "edit", id })}
-          className={`h-8 px-2.5 rounded-lg flex items-center gap-1.5 hover:bg-[#f1f5f9] ${focusRing}`}
-          style={{ ...f, fontSize: 13, fontWeight: 600, color: "#334155", border: `1px solid ${color.border.default}`, background: "#fff" }}>
-          편집
-        </button>
+        </Button>
+        <Button variant="secondary" size="sm" onClick={() => go({ k: "edit", id })}><PenLine size={14} strokeWidth={2} aria-hidden />편집</Button>
+        <Button variant="secondary" size="sm" onClick={() => go({ k: "history", id })}><History size={14} strokeWidth={2} aria-hidden />변경 이력</Button>
       </div>
       <div className="mt-3"><Meta items={[`최근 수정 ${store.updatedAt(id).slice(0, 10)}`, `문서 파일 wiki/${d.id}.md`, `출처 ${sources.length}개`]} /></div>
 

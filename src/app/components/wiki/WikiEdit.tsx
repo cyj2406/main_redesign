@@ -110,14 +110,14 @@ export function WikiEdit({ store, id, onHistory, openDoc }: { store: WikiStore; 
               {preview ? "편집하기" : "미리보기"}
             </button>
           </div>
-          <pre className="px-3 py-2 mb-2 rounded-lg overflow-x-auto" style={{ ...mono, fontSize: 12.5, lineHeight: "19px", color: color.text.secondary, background: color.surface.subtle }} aria-label="머리 정보, 위키가 채워요">
+          <pre className="ui-scroll px-3 py-2 mb-2 rounded-lg overflow-x-auto" style={{ ...mono, fontSize: 12.5, lineHeight: "19px", color: color.text.secondary, background: color.surface.subtle }} aria-label="머리 정보, 위키가 채워요">
             {frontMatter(d, store.updatedAt(id).slice(0, 10)).trimEnd()}
           </pre>
           {preview ? (
             <div className="min-h-[420px] px-1"><WikiMarkdown md={draft} exists={store.exists} onOpen={openDoc} /></div>
           ) : (
             <textarea value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} aria-label="Markdown 문서"
-              className="w-full min-h-[420px] h-[52vh] resize-y p-3 rounded-lg outline-none focus:ring-2 focus:ring-[#4f7bff]"
+              className="ui-field-scroll w-full min-h-[420px] h-[52vh] resize-y p-3 rounded-lg outline-none focus:ring-2 focus:ring-[#4f7bff]"
               style={{ ...mono, fontSize: 13.5, lineHeight: "22px", color: color.text.primary, border: `1px solid ${color.border.default}` }} />
           )}
           <label className="mt-4 mb-1.5 block" style={{ ...f, fontSize: 13.5, fontWeight: 600, color: color.text.primary }} htmlFor="wiki-note">변경 설명</label>
@@ -137,7 +137,7 @@ export function WikiEdit({ store, id, onHistory, openDoc }: { store: WikiStore; 
               <span className="flex items-center gap-2" style={{ ...f, fontSize: 14.5, fontWeight: 700, color: color.text.primary }}><Sparkles size={16} strokeWidth={1.8} color={color.brand} aria-hidden />딸깍 AI</span>
               <IconButton aria-label="AI 채팅 닫기" onClick={() => setChat(false)} className="size-8 flex items-center justify-center"><X size={16} strokeWidth={1.8} /></IconButton>
             </div>
-            <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto px-4 py-4 flex flex-col gap-3">
+            <div ref={listRef} className="ui-scroll flex-1 min-h-0 overflow-y-auto px-4 py-4 flex flex-col gap-3">
               {msgs.length === 0 && (
                 <p style={{ ...f, fontSize: 13.5, lineHeight: "21px", color: color.text.secondary }}>
                   하고 싶은 작업을 말로 적어 주세요. 예를 들면 "첨부 자료를 읽고 회사 소개와 관련 문서의 수정안을 만들어 줘"처럼요.
@@ -253,7 +253,7 @@ export function WikiHistory({ store, id, onEdit }: { store: WikiStore; id: strin
                 <p style={{ ...f, fontSize: 14, fontWeight: 700, color: color.text.primary }}>{fmtFull(chosen!.at)} 버전과 지금 문서 비교 <span style={{ fontWeight: 500, color: color.text.secondary }}>바뀐 줄 {changed}개</span></p>
                 <Button variant="secondary" size="md" onClick={() => { store.commit(id, chosen!.text, "되돌리기", `${fmtFull(chosen!.at)} 버전으로 되돌림`); setPick(null); showToast("이 버전으로 되돌렸어요. 변경 이력에 남겼어요."); }}>이 버전으로 되돌리기</Button>
               </div>
-              <div className="rounded-lg overflow-x-auto" style={{ border: `1px solid ${color.border.default}` }}>
+              <div className="ui-scroll rounded-lg overflow-x-auto" style={{ border: `1px solid ${color.border.default}` }}>
                 {diff.map((l, i) => (
                   <div key={i} className="px-3 whitespace-pre-wrap" style={{ ...mono, fontSize: 12.5, lineHeight: "20px", background: l.t === "add" ? "#ecfdf5" : l.t === "del" ? "#fef2f2" : "transparent", color: l.t === "add" ? "#065f46" : l.t === "del" ? "#991b1b" : "#475569" }}>
                     <span aria-hidden className="inline-block w-4 select-none">{l.t === "add" ? "+" : l.t === "del" ? "−" : " "}</span>{l.s || " "}

@@ -183,3 +183,57 @@ export const DOC_TEMPLATES: DocTemplate[] = [
 /** 지금 편집기의 템플릿. 이미지 편집기는 콘텐츠 종류(preset)의 것만 */
 export const templatesFor = (kind: DocKind, preset: ContentPreset = "image") =>
   DOC_TEMPLATES.filter((x) => x.kind === kind && (kind !== "image" || (x.preset ?? "image") === preset));
+
+/**
+ * 편집기 밖에서 고른 템플릿 → 편집기(2026-12-04).
+ * 홈 "바로 시작하기 좋은 템플릿", 전체 템플릿 · 검색 결과, AI 화면 카드에서 템플릿을 고르면
+ * 그 종류의 편집기가 열리고 고른 템플릿이 들어간 채로 시작한다(딸깍 앱처럼 질문 창을 먼저 띄우지 않는다).
+ */
+export interface EditorTarget { kind: DocKind; preset?: ContentPreset }
+
+/** 작업(data/tasks.ts 의 taskId) → 편집기. 편집기가 없는 작업(서식 작성 · 오디오 · PPT 검수)은 없다 */
+const TASK_EDITOR: Record<string, EditorTarget> = {
+  photo: { kind: "image", preset: "image" },
+  cardnews: { kind: "image", preset: "cardnews" },
+  product: { kind: "image", preset: "detail" },
+  leaflet: { kind: "layout" },
+  word: { kind: "word" },
+  thesis: { kind: "word" },
+  hangul: { kind: "hangul" },
+  visa: { kind: "hangul" },
+  imgslide: { kind: "image", preset: "webslide" },
+  webppt: { kind: "image", preset: "webslide" },
+  ppt: { kind: "ppt" },
+  excel: { kind: "excel" },
+  shortform: { kind: "video" },
+  youtube: { kind: "video" },
+  appintro: { kind: "image", preset: "landing" },
+  bizpage: { kind: "image", preset: "landing" },
+  eventpage: { kind: "image", preset: "landing" },
+};
+export const editorForTask = (taskId: string): EditorTarget | undefined => TASK_EDITOR[taskId];
+
+/**
+ * 고른 템플릿을 편집기 템플릿 목록에 올리고 id 를 돌려준다.
+ * 같은 이름의 편집기 템플릿이 있으면 그걸 쓰고, 없으면 이름 낱말이 가장 많이 겹치는 템플릿의 구성(분류 · 항목 · 모양)을 빌려
+ * 고른 이름과 표지로 새로 만든다. 새로 만든 건 목록 맨 앞에 와서 템플릿 패널에서 바로 보인다.
+ */
+export function ensureEditorTemplate(target: EditorTarget, title: string, cover?: string): string {
+  const pool = templatesFor(target.kind, target.preset);
+  const same = pool.find((x) => x.title === title);
+  if (same) return same.id;
+  const id = `${target.kind}-${target.preset ?? ""}-pick-${title}`;
+  if (DOC_TEMPLATES.some((x) => x.id === id)) return id;
+  const words = title.split(/[\s·()[\],]+/).filter((w) => w.length > 1);
+  const score = (x: DocTemplate) => words.filter((w) => `${x.title} ${x.use} ${x.category}`.includes(w)).length;
+  const base = pool.reduce<DocTemplate | undefined>((best, x) => (!best || score(x) > score(best) ? x : best), undefined);
+  DOC_TEMPLATES.unshift({
+    id, kind: target.kind, title, cover,
+    category: base?.category ?? DOC_CATEGORIES[target.kind][0] ?? "",
+    layout: base?.layout ?? "report",
+    use: base?.use ?? "홈에서 고른 템플릿",
+    sections: base?.sections ?? ["표지", "본문", "마무리"],
+    ...(target.kind === "image" ? { preset: target.preset ?? "image" } : {}),
+  });
+  return id;
+}
