@@ -468,7 +468,11 @@ export function DocEditor({ kind, preset: presetProp, onBack, onBellClick, onSwi
     if (startedFromHome.current) return;
     startedFromHome.current = true;
     const tpl = initialTemplate && DOC_TEMPLATES.find((x) => x.id === initialTemplate.id);
-    if (tpl) applyTemplate(tpl, { target: "replace", picked: true });
+    if (tpl) {
+      applyTemplate(tpl, { target: "replace", picked: true });
+      // 추천받기에서 들어오면 템플릿과 함께 적은 문장도 딸깍 AI 입력창에 채워 둔다(2026-12-04)
+      if (initialPrompt) { setDock("ai"); setPrefill({ text: initialPrompt, key: Date.now() }); }
+    }
     else if (initialPrompt) { setTemplatesOpen(false); setDock("ai"); setPrefill({ text: initialPrompt, key: Date.now() }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

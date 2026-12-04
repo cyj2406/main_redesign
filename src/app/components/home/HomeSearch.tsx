@@ -1,3 +1,4 @@
+import { HELPER_NAME, HELPER_TIP } from "@/app/featureFlags";
 import { useEffect, useRef, useState } from "react";
 import { color, f, featureCatalogWidth, motion, shadow, typography } from "@/app/styleTokens";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/app/components/ui/tooltip";
@@ -155,7 +156,7 @@ export default function HomeSearch({
               ref={helperBtnRef}
               type="button"
               onClick={onHelp}
-              aria-label="요청 작성 도우미"
+              aria-label={HELPER_NAME}
               data-onboarding="helper-button"
               onMouseEnter={() => setHelperHovered(true)}
               onMouseLeave={() => { setHelperHovered(false); setHelperPressed(false); }}
@@ -183,18 +184,18 @@ export default function HomeSearch({
                   fontSize: 14,
                   lineHeight: "20px",
                   letterSpacing: "-0.2px",
-                  maxWidth: helperExpanded ? 140 : 0,
+                  maxWidth: helperExpanded ? 200 : 0,
                   marginLeft: helperExpanded ? 6 : 0,
                   opacity: helperExpanded ? 1 : 0,
                   transition: reduceMotion ? undefined : `max-width ${motion.fast}, margin-left ${motion.fast}, opacity ${motion.fast}`,
                 }}
               >
-                요청 작성 도우미
+                {HELPER_NAME}
               </span>
             </button>
           </TooltipTrigger>
           <TooltipContent side="top" align="center" sideOffset={8} collisionPadding={8}>
-            몇 가지 질문에 답하면 요청 내용을 정리해 드려요.
+            {HELPER_TIP}
           </TooltipContent>
         </Tooltip>
         {/* 텍스트 버튼(2026-09-18, 원형 화살표 아이콘에서 변경) — 높이·브랜드 색은 그대로

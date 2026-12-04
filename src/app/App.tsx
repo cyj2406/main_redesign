@@ -24,6 +24,8 @@ import {
 import { useAiConnection } from "@/app/state/aiConnection";
 import { WikiScreen } from "@/app/components/wiki/WikiScreen";
 import { CompanyAdminScreen } from "@/app/components/company/CompanyAdminScreen";
+import { RecommendScreen } from "@/app/components/home/RecommendScreen";
+import { RECOMMEND_HELPER } from "@/app/featureFlags";
 import { StarterHome } from "@/app/components/onboarding/StarterHome";
 import { MobileEditorNotice } from "@/app/components/viewer/MobileEditorNotice";
 import { ScrollableChips } from "@/app/components/common/ScrollableChips";
@@ -5598,6 +5600,8 @@ export default function App() {
   const [docPreset, setDocPreset] = useState<ContentPreset | undefined>();
   // 편집기 밖에서 고른 템플릿(홈 캐러셀 · 전체 템플릿 · AI 화면 카드, 2026-12-04). 편집기가 이 템플릿이 들어간 채로 열린다
   const [docInitialTpl, setDocInitialTpl] = useState<string | undefined>();
+  // 편집기 딸깍 AI 입력창에 미리 채울 문장(추천받기, 2026-12-04)
+  const [docInitialPrompt, setDocInitialPrompt] = useState<string | undefined>();
   const [uiInitialId, setUiInitialId] = useState<string | undefined>();
   /** 에디터(UI 디자인·한글·워드)는 한 번에 하나. 닫을 때는 둘 다 닫는다 */
   const setUiDesignOpen = (open: boolean) => { setUiDesignOpenRaw(open); setDocEditor(null); };
@@ -5609,23 +5613,32 @@ export default function App() {
     setDocInitialId(undefined); setUiInitialId(undefined);
     if (kind === "uidesign") { setUiDesignOpen(true); return; }
     setUiDesignOpenRaw(false);
-    setDocPreset(undefined); setDocInitialTpl(undefined);
+    setDocPreset(undefined); setDocInitialTpl(undefined); setDocInitialPrompt(undefined);
     setDocEditor(kind);
   };
   /** 홈 "콘텐츠 제작" → 이미지 편집기 + 그 종류의 템플릿(2026-12-04). 편집기는 같고 템플릿만 다르다 */
   const openContent = (preset: ContentPreset) => {
     setDocInitialId(undefined); setUiInitialId(undefined);
     setUiDesignOpenRaw(false);
-    setDocPreset(preset); setDocInitialTpl(undefined);
+    setDocPreset(preset); setDocInitialTpl(undefined); setDocInitialPrompt(undefined);
     setDocEditor("image");
   };
   /** 고른 템플릿 → 그 종류의 편집기, 템플릿이 들어간 채로 */
-  const openTemplateIn = (target: EditorTarget, title: string, cover?: string) => {
+  const openTemplateIn = (target: EditorTarget, title: string, cover?: string, prompt?: string) => {
     const id = ensureEditorTemplate(target, title, cover);
+    setDocInitialPrompt(prompt);
     setDocInitialId(undefined); setUiInitialId(undefined);
     setUiDesignOpenRaw(false);
     setDocPreset(target.kind === "image" ? target.preset ?? "image" : undefined);
     setDocInitialTpl(id);
+    setDocEditor(target.kind);
+  };
+  /** 추천받기 → 편집기. 템플릿을 골랐으면 그 템플릿으로, 아니면 빈 화면으로. 적은 문장은 딸깍 AI 입력창에 */
+  const openRecommended = (target: EditorTarget, tpl: { title: string; cover?: string } | undefined, prompt: string) => {
+    if (tpl) { openTemplateIn(target, tpl.title, tpl.cover, prompt); return; }
+    setDocInitialId(undefined); setUiInitialId(undefined); setUiDesignOpenRaw(false);
+    setDocPreset(target.kind === "image" ? target.preset ?? "image" : undefined);
+    setDocInitialTpl(undefined); setDocInitialPrompt(prompt);
     setDocEditor(target.kind);
   };
   const openPicked = (taskId: string, title: string, cover?: string) => {
@@ -5845,7 +5858,11 @@ export default function App() {
       {screen === "templates" && (
         <AllTemplatesScreen onBack={() => navigate("home")} onOpenTemplate={openTemplate} />
       )}
-      {screen === "request-help" && (
+      {/* 스위치: featureFlags.ts RECOMMEND_HELPER. true 면 추천받기 시안, false 면 예전 요청 작성 도우미 */}
+      {screen === "request-help" && RECOMMEND_HELPER && (
+        <RecommendScreen onBack={() => { setFocusHelperCta(true); navigate("home"); }} onStart={openRecommended} />
+      )}
+      {screen === "request-help" && !RECOMMEND_HELPER && (
         <RequestHelpScreen
           onBack={() => { setFocusHelperCta(true); navigate("home"); }}
           onComplete={(handoff, wsCategory) => {
@@ -5992,8 +6009,9 @@ export default function App() {
       )}
       {docEditor && (
         <DocEditor
-          key={`${docEditor}:${docPreset ?? ""}:${docInitialId ?? "new"}:${docInitialTpl ?? ""}`}
+          key={`${docEditor}:${docPreset ?? ""}:${docInitialId ?? "new"}:${docInitialTpl ?? ""}:${docInitialPrompt ?? ""}`}
           initialTemplate={docInitialTpl ? { id: docInitialTpl } : undefined}
+          initialPrompt={docInitialPrompt}
           kind={docEditor}
           preset={docPreset}
           initialDocId={docInitialId}

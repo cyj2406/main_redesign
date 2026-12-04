@@ -1,3 +1,4 @@
+import { HELPER_NAME, RECOMMEND_HELPER } from "@/app/featureFlags";
 /**
  * 홈 온보딩 단계 정의 — 문구·대상·위치는 여기서만 고친다.
  *
@@ -58,7 +59,9 @@ export const TYPING_EXAMPLES = ["주간 업무 보고서", "카페 홍보 이미
 
 /** 요청 도우미 힌트 — 검색창이 비어 있고 포커스된 채 이만큼 지나면 한 번 띄운다 */
 export const HELPER_HINT_DELAY_MS = 3000;
-export const HELPER_HINT_TEXT = { before: "뭘 쓸지 모르겠다면 ", link: "요청 작성 도우미", after: "를 써 보세요." };
+export const HELPER_HINT_TEXT = RECOMMEND_HELPER
+  ? { before: "뭘 만들지 모르겠다면 ", link: HELPER_NAME, after: "로 골라 보세요." }
+  : { before: "뭘 쓸지 모르겠다면 ", link: HELPER_NAME, after: "를 써 보세요." };
 
 /** 홈이 다 그려진 뒤 한 박자 쉬고 띄운다 */
 export const START_DELAY_MS = 600;
