@@ -451,9 +451,11 @@ export function DocEditor({ kind, preset: presetProp, onBack, onBellClick, onSwi
     return d.id;
   };
 
-  const applyTemplate = (tpl: DocTemplate, { target }: { target: "new" | "replace" }) => {
+  const applyTemplate = (tpl: DocTemplate, { target, picked }: { target: "new" | "replace"; picked?: boolean }) => {
     const p: Partial<DocFile> = { templateId: tpl.id, ai: undefined, name: tpl.title, cause: `${tpl.title} 템플릿으로 시작`, causeBy: "template" };
     if (target === "new") openNew(p); else patch(activeId, p);
+    // 편집기 밖(홈 · 템플릿 화면)에서 고르고 들어왔으면 넓은 화면에서는 템플릿 패널을 열어 둬서 고른 템플릿이 선택된 채로 보이게 한다(2026-12-04)
+    if (picked) { setTemplatesOpen(window.innerWidth >= 1024); showToast(`${tpl.title} 템플릿으로 시작했어요.`); return; }
     setTemplatesOpen(false);
     // "AI로 내용 채우기" 버튼은 뺐다(2026-12-03). 내용은 딸깍 AI에게 말로 채우거나 "자세히 적어서 요청하기"(템플릿 칸)로
     showToast("템플릿을 넣었어요. 위쪽 템플릿 버튼으로 다시 열 수 있어요.");
@@ -466,7 +468,11 @@ export function DocEditor({ kind, preset: presetProp, onBack, onBellClick, onSwi
     if (startedFromHome.current) return;
     startedFromHome.current = true;
     const tpl = initialTemplate && DOC_TEMPLATES.find((x) => x.id === initialTemplate.id);
-    if (tpl) applyTemplate(tpl, { target: "replace" });
+    if (tpl) {
+      applyTemplate(tpl, { target: "replace", picked: true });
+      // 추천받기에서 들어오면 템플릿과 함께 적은 문장도 딸깍 AI 입력창에 채워 둔다(2026-12-04)
+      if (initialPrompt) { setDock("ai"); setPrefill({ text: initialPrompt, key: Date.now() }); }
+    }
     else if (initialPrompt) { setTemplatesOpen(false); setDock("ai"); setPrefill({ text: initialPrompt, key: Date.now() }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -766,6 +772,7 @@ export function DocEditor({ kind, preset: presetProp, onBack, onBellClick, onSwi
             width={tplPanel.width}
             kind={kind}
             preset={preset}
+            selectedId={active.templateId}
             onPreview={setPreview}
             onBlank={() => { if (isEmpty(active)) { setTemplatesOpen(false); return; } openNew(); }}
             onAskAi={(q) => askAi(q ? `${q} 문서 써 줘` : "")}

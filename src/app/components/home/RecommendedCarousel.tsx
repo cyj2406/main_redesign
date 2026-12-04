@@ -92,7 +92,7 @@ function TemplateCard({ cover, onSelect }: { cover: CarouselCover; onSelect: () 
  * 경우가 없다.
  */
 export default function RecommendedCarousel({ onSelectTemplate, onViewAll }: {
-  onSelectTemplate: (taskId: string) => void;
+  onSelectTemplate: (cover: CarouselCover) => void;
   /** 제목 줄 오른쪽 "전체 보기" — 전체 템플릿 화면을 연다 */
   onViewAll: () => void;
 }) {
@@ -203,7 +203,7 @@ export default function RecommendedCarousel({ onSelectTemplate, onViewAll }: {
           style={{ gap: GAP, scrollbarWidth: "none", scrollSnapType: "x proximity", padding: `${TRACK_PAD_TOP}px 4px ${TRACK_PAD_BOTTOM}px` }}
         >
           {CAROUSEL_COVERS.map((cov, i) => (
-            <TemplateCard key={`${cov.taskId}-${i}`} cover={cov} onSelect={() => onSelectTemplate(cov.taskId)} />
+            <TemplateCard key={`${cov.taskId}-${i}`} cover={cov} onSelect={() => onSelectTemplate(cov)} />
           ))}
         </div>
 

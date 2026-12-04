@@ -23,6 +23,9 @@ import {
 } from "@/app/components/viewer/viewerChrome";
 import { useAiConnection } from "@/app/state/aiConnection";
 import { WikiScreen } from "@/app/components/wiki/WikiScreen";
+import { CompanyAdminScreen } from "@/app/components/company/CompanyAdminScreen";
+import { RecommendScreen } from "@/app/components/home/RecommendScreen";
+import { RECOMMEND_HELPER } from "@/app/featureFlags";
 import { StarterHome } from "@/app/components/onboarding/StarterHome";
 import { MobileEditorNotice } from "@/app/components/viewer/MobileEditorNotice";
 import { ScrollableChips } from "@/app/components/common/ScrollableChips";
@@ -51,7 +54,7 @@ import AllTemplatesScreen from "@/app/components/home/AllTemplatesScreen";
 import CardNewsEditorScreen from "@/app/components/home/CardNewsEditorScreen";
 import RequestHelpScreen, { type RequestHandoff } from "@/app/components/home/RequestHelpScreen";
 import { RequestCardsPanel } from "@/app/components/workspace/RequestCardsPanel";
-import { getTaskById, type TaskTemplate } from "@/app/data/tasks";
+import { getTaskById, type TaskTemplate, type CarouselCover } from "@/app/data/tasks";
 // [formfill 임시] ?formfill=1 확인용. 컴포넌트 단품 확인 화면이라 3단 레이아웃과 별개로 남겨둔다.
 import FormFillPlayground from "@/app/components/formfill/__dev__/FormFillPlayground";
 import { useCreditBalance } from "@/app/state/creditBalance";
@@ -69,7 +72,7 @@ import { MyPage } from "@/app/components/mypage/MyPage";
 import { ProfileMenuButton } from "@/app/components/account/ProfileMenuButton";
 import { UiDesignEditor } from "@/app/components/uidesign/UiDesignEditor";
 import { DocEditor } from "@/app/components/doceditor/DocEditor";
-import type { ContentPreset } from "@/app/components/doceditor/docTemplates";
+import { editorForTask, ensureEditorTemplate, type ContentPreset, type EditorTarget } from "@/app/components/doceditor/docTemplates";
 import type { DocKind } from "@/app/components/doceditor/docTemplates";
 import { ProfileAvatar } from "@/app/components/mypage/ProfileAvatar";
 import { useProfile } from "@/app/state/profile";
@@ -1238,8 +1241,8 @@ function SidebarDrawer({ open, onClose, currentScreen, onNavigate, onSettingsOpe
               ...(planB ? [] : [{ s: "favorites" as Screen, icon: <IconStar />, label: "즐겨찾기" }]),
               // 2026-12-04 회사 위키(개발 서버 /workspace/wiki 기능 그대로, docs/design-system.md "회사 위키")
               { s: "wiki" as Screen, icon: <BookOpen size={20} strokeWidth={1.67} />, label: "회사 위키" },
-              // 2026-12-04 회사 관리: 사이드에만 두고 화면은 아직 없다. 누르면 준비 중 안내만 띄운다
-              { s: "company-admin" as Screen, icon: <Users size={20} strokeWidth={1.67} />, label: "회사 관리", soon: true },
+              // 2026-12-04 회사 관리(개발 서버 /workspace/organization 구조, components/company/CompanyAdminScreen.tsx)
+              { s: "company-admin" as Screen, icon: <Users size={20} strokeWidth={1.67} />, label: "회사 관리" },
             ].map(({ s, icon, label, soon }: { s: Screen; icon: ReactNode; label: string; soon?: boolean }) => (
               <button key={s} onClick={() => (soon ? showToast("회사 관리는 준비 중이에요.") : nav(s))}
                 aria-current={active(s) ? "page" : undefined}
@@ -2270,10 +2273,10 @@ const TEMPLATE_PEEK = 48;
 const TEMPLATE_GAP_MIN = 48;
 const TEMPLATE_GAP_SOFT = 160;
 
-function HomeScreen({ onSelectTask, onOpenContent, onOpenEditor, onSearch, onHelp, onViewAllTemplates, autoFocusHelper, onAutoFocusHelperHandled, onSoon }: {
+function HomeScreen({ onSelectTemplate, onOpenContent, onOpenEditor, onSearch, onHelp, onViewAllTemplates, autoFocusHelper, onAutoFocusHelperHandled, onSoon }: {
   /** 기능 격자에서 아직 화면이 없는 기능을 눌렀을 때 */
   onSoon: (label: string) => void;
-  onSelectTask: (taskId: string) => void;
+  onSelectTemplate: (cover: CarouselCover) => void;
   /** 콘텐츠 제작(이미지 · 카드뉴스 · 상세페이지 · 웹 슬라이드 · 랜딩페이지) — 그 종류의 템플릿을 띄운 이미지 편집기를 연다(2026-12-04) */
   onOpenContent: (preset: ContentPreset) => void;
   /** "인기 템플릿으로 시작하기" 제목 줄의 "전체 보기" — 전체 템플릿 화면을 연다 */
@@ -2354,7 +2357,7 @@ function HomeScreen({ onSelectTask, onOpenContent, onOpenEditor, onSearch, onHel
             <HomeSearch onSearch={onSearch} onHelp={onHelp} autoFocusHelper={autoFocusHelper} onAutoFocusHelperHandled={onAutoFocusHelperHandled} />
             <HomeFeatureGrid onOpenEditor={onOpenEditor} onSearch={onSearch} onOpenContent={onOpenContent} onSoon={onSoon} />
           </div>
-          <RecommendedCarousel onSelectTemplate={onSelectTask} onViewAll={onViewAllTemplates} />
+          <RecommendedCarousel onSelectTemplate={onSelectTemplate} onViewAll={onViewAllTemplates} />
           {/* "작업별로 시작하기"(TaskGrid)는 2026-11-19 요청으로 홈에서 뺐다. 컴포넌트 파일은 남겨 둠 */}
         </div>
       </div>
@@ -4646,6 +4649,18 @@ function resultFileNames(filename: string): string[] {
 }
 
 /** 필터 탭이 "전체"일 때 쓰는 카테고리별 기본 결과물 형식 */
+/** AI 화면 카테고리 + 필터 탭 → 편집기(2026-12-04) */
+function workspaceEditor(category: WorkspaceCategory, tab: string): EditorTarget | undefined {
+  switch (category) {
+    case "image": return { kind: "image", preset: tab === "카드뉴스" ? "cardnews" : tab === "상세페이지" ? "detail" : "image" };
+    case "detail": return { kind: "image", preset: "detail" };
+    case "landing": return { kind: "image", preset: "landing" };
+    case "ppt": return { kind: "ppt" };
+    case "video": return { kind: "video" };
+    case "docs": return { kind: tab === "워드" || tab === "논문" ? "word" : tab === "엑셀" ? "excel" : "hangul" };
+  }
+}
+
 const CATEGORY_FILE_TYPE: Record<WorkspaceCategory, ViewerFileType> = {
   docs: "docx", ppt: "pptx", video: "mp4", landing: "html", image: "png", detail: "html",
 };
@@ -5554,12 +5569,16 @@ export default function App() {
   const [workspace, setWorkspace] = useState<
     { category: WorkspaceCategory; templateName: string; fileType: ViewerFileType; request?: RequestHandoff } | null
   >(null);
-  const openWorkspace = (category: WorkspaceCategory) => (templateName: string, tabLabel: string) =>
+  /** AI 화면 카드의 "템플릿 적용하기"도 편집기로(2026-12-04). 카테고리와 필터 탭으로 편집기를 고른다 */
+  const openWorkspace = (category: WorkspaceCategory) => (templateName: string, tabLabel: string) => {
+    const target = workspaceEditor(category, tabLabel);
+    if (target) { openTemplateIn(target, templateName); return; }
     setWorkspace({
       category,
       templateName,
       fileType: resolveFileType(tabLabel, CATEGORY_FILE_TYPE[category]),
     });
+  };
 
   // 홈 — 검색어. screen 문자열만으로는 "어떤
   // 검색어인지"를 담을 수 없어 따로 든다.
@@ -5579,6 +5598,10 @@ export default function App() {
   const [docInitialId, setDocInitialId] = useState<string | undefined>();
   // 이미지 편집기로 연 콘텐츠 종류(카드뉴스 · 상세페이지 …, 2026-12-04)
   const [docPreset, setDocPreset] = useState<ContentPreset | undefined>();
+  // 편집기 밖에서 고른 템플릿(홈 캐러셀 · 전체 템플릿 · AI 화면 카드, 2026-12-04). 편집기가 이 템플릿이 들어간 채로 열린다
+  const [docInitialTpl, setDocInitialTpl] = useState<string | undefined>();
+  // 편집기 딸깍 AI 입력창에 미리 채울 문장(추천받기, 2026-12-04)
+  const [docInitialPrompt, setDocInitialPrompt] = useState<string | undefined>();
   const [uiInitialId, setUiInitialId] = useState<string | undefined>();
   /** 에디터(UI 디자인·한글·워드)는 한 번에 하나. 닫을 때는 둘 다 닫는다 */
   const setUiDesignOpen = (open: boolean) => { setUiDesignOpenRaw(open); setDocEditor(null); };
@@ -5590,17 +5613,41 @@ export default function App() {
     setDocInitialId(undefined); setUiInitialId(undefined);
     if (kind === "uidesign") { setUiDesignOpen(true); return; }
     setUiDesignOpenRaw(false);
-    setDocPreset(undefined);
+    setDocPreset(undefined); setDocInitialTpl(undefined); setDocInitialPrompt(undefined);
     setDocEditor(kind);
   };
   /** 홈 "콘텐츠 제작" → 이미지 편집기 + 그 종류의 템플릿(2026-12-04). 편집기는 같고 템플릿만 다르다 */
   const openContent = (preset: ContentPreset) => {
     setDocInitialId(undefined); setUiInitialId(undefined);
     setUiDesignOpenRaw(false);
-    setDocPreset(preset);
+    setDocPreset(preset); setDocInitialTpl(undefined); setDocInitialPrompt(undefined);
     setDocEditor("image");
   };
+  /** 고른 템플릿 → 그 종류의 편집기, 템플릿이 들어간 채로 */
+  const openTemplateIn = (target: EditorTarget, title: string, cover?: string, prompt?: string) => {
+    const id = ensureEditorTemplate(target, title, cover);
+    setDocInitialPrompt(prompt);
+    setDocInitialId(undefined); setUiInitialId(undefined);
+    setUiDesignOpenRaw(false);
+    setDocPreset(target.kind === "image" ? target.preset ?? "image" : undefined);
+    setDocInitialTpl(id);
+    setDocEditor(target.kind);
+  };
+  /** 추천받기 → 편집기. 템플릿을 골랐으면 그 템플릿으로, 아니면 빈 화면으로. 적은 문장은 딸깍 AI 입력창에 */
+  const openRecommended = (target: EditorTarget, tpl: { title: string; cover?: string } | undefined, prompt: string) => {
+    if (tpl) { openTemplateIn(target, tpl.title, tpl.cover, prompt); return; }
+    setDocInitialId(undefined); setUiInitialId(undefined); setUiDesignOpenRaw(false);
+    setDocPreset(target.kind === "image" ? target.preset ?? "image" : undefined);
+    setDocInitialTpl(undefined); setDocInitialPrompt(prompt);
+    setDocEditor(target.kind);
+  };
+  const openPicked = (taskId: string, title: string, cover?: string) => {
+    const target = editorForTask(taskId);
+    if (target) { openTemplateIn(target, title, cover); return true; }
+    return false;
+  };
   const openTemplate = (template: TaskTemplate) => {
+    if (openPicked(template.taskId, template.title, template.cover)) return;
     const task = getTaskById(template.taskId);
     if (task?.wsCategory) openWorkspace(task.wsCategory)(template.title, task.tabLabel ?? "전체");
   };
@@ -5792,7 +5839,8 @@ export default function App() {
           // 카드(전체 기능·대표 카테고리·바로 시작하기 캐러셀)를 눌러도 더 이상 아무
           // 화면도 열지 않는다(2026-09-18, "템플릿을 골라 주세요" 목록 화면 제거) —
           // 검색 결과에서 템플릿을 여는 openTemplate과는 다른, 이 진입로만 없앤다.
-          onSelectTask={() => {}}
+          // 2026-12-04: 캐러셀 템플릿을 누르면 그 종류의 편집기가 고른 템플릿이 들어간 채로 열린다
+          onSelectTemplate={(cov) => { if (!openPicked(cov.taskId, cov.title, cov.cover)) showToast("이 템플릿은 아직 편집기가 없어요."); }}
           // 콘텐츠 제작은 모두 편집기로(2026-12-04). 예전 카드뉴스 입력 단계 화면(cardnews-editor)은 더 열지 않는다
           onOpenContent={openContent}
           onOpenEditor={openEditor}
@@ -5810,7 +5858,11 @@ export default function App() {
       {screen === "templates" && (
         <AllTemplatesScreen onBack={() => navigate("home")} onOpenTemplate={openTemplate} />
       )}
-      {screen === "request-help" && (
+      {/* 스위치: featureFlags.ts RECOMMEND_HELPER. true 면 추천받기 시안, false 면 예전 요청 작성 도우미 */}
+      {screen === "request-help" && RECOMMEND_HELPER && (
+        <RecommendScreen onBack={() => { setFocusHelperCta(true); navigate("home"); }} onStart={openRecommended} />
+      )}
+      {screen === "request-help" && !RECOMMEND_HELPER && (
         <RequestHelpScreen
           onBack={() => { setFocusHelperCta(true); navigate("home"); }}
           onComplete={(handoff, wsCategory) => {
@@ -5905,7 +5957,8 @@ export default function App() {
         />
       )}
       {screen === "favorites" && <FavoritesScreen />}
-      {screen === "wiki" && <WikiScreen onCompanyAdmin={() => showToast("회사 관리는 준비 중이에요.")} />}
+      {screen === "wiki" && <WikiScreen onCompanyAdmin={() => navigate("company-admin")} />}
+      {screen === "company-admin" && <CompanyAdminScreen onOpenWiki={() => navigate("wiki")} onManageMembers={() => openSettingsAt("조직·사내 공유")} />}
       {/* 내 작업(2026-11-20 다시 정리): 편집기 파일 + 대화 한 목록, 종류 칩, 고정 · 정렬 — components/mywork/MyWorkScreen.tsx. 예전 MyWorkScreen(대화만)은 아래에 남아 있다 */}
       {screen === "mywork" && <MyWorkList chats={(() => { const co = readChatOverrides(); return myWorkItems.filter((x) => !co.hidden.includes(x.title)).map((x) => ({ title: co.renamed[x.title] ?? x.title, orig: x.title, date: x.date })); })()} onOpenFile={openRecentFile} onGoHome={() => navigate("home")} />}
       {/* 태블릿(768~1199px)에서는 HomeScreen 이 스크롤 흐름 끝에서 직접 렌더한다. */}
@@ -5956,7 +6009,9 @@ export default function App() {
       )}
       {docEditor && (
         <DocEditor
-          key={`${docEditor}:${docPreset ?? ""}:${docInitialId ?? "new"}`}
+          key={`${docEditor}:${docPreset ?? ""}:${docInitialId ?? "new"}:${docInitialTpl ?? ""}:${docInitialPrompt ?? ""}`}
+          initialTemplate={docInitialTpl ? { id: docInitialTpl } : undefined}
+          initialPrompt={docInitialPrompt}
           kind={docEditor}
           preset={docPreset}
           initialDocId={docInitialId}

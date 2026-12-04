@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FolderOpen, RefreshCw } from "lucide-react";
+import { Download, FolderOpen, RefreshCw } from "lucide-react";
 
 import { Button } from "@/app/components/common/Button";
 import { showToast } from "@/app/components/common/Toast";
@@ -18,16 +18,27 @@ export const APP_VERSION = "0.6.0";
 export const APP_COMMIT = "4ea768a19";
 const LOG_PATH = "~/Library/Application Support/net.ddalkkak.desktop/logs";
 
+/** 시안용: 업데이트 확인을 누르면 이 버전이 새로 나온 것처럼 보여 준다 */
+const MOCK_NEXT_VERSION = "0.7.0";
+
+/**
+ * 업데이트 상태. 딸깍 데스크톱은 자동 업데이트가 없고, 새 버전은 설치 파일을 받아 다시 설치한다.
+ *   latest → (업데이트 확인) checking → available: "새 버전이 나왔어요" + [설치 파일 받기]
+ * 받은 설치 파일을 열어 설치하면 앱이 새 버전으로 바뀐다. 지금 쓰던 작업과 설정은 그대로 남는다.
+ */
+type UpdateState = "latest" | "checking" | "available";
+
 export function AppInfoSettings() {
-  const [updating, setUpdating] = useState(false);
+  const [state, setState] = useState<UpdateState>("latest");
   const checkUpdate = () => {
-    setUpdating(true);
-    window.setTimeout(() => { setUpdating(false); showToast("최신 버전이에요."); }, 800);
+    setState("checking");
+    window.setTimeout(() => setState("available"), 800);
   };
+  const download = () => showToast("설치 파일을 받고 있어요. 받은 파일을 열어 설치해 주세요.");
 
   return (
     <div className="flex flex-col gap-4" style={f}>
-      <SettingsSectionHead title="앱 정보" desc="새 버전은 앱이 알아서 받아 두고, 다시 시작하면 적용돼요." />
+      <SettingsSectionHead title="앱 정보" desc="새 버전이 나오면 설치 파일을 받아 다시 설치해요. 작업과 설정은 그대로 남아요." />
       <SettingsCard>
         <div className="flex items-center gap-3 px-4 py-3.5">
           <div className="min-w-0 flex-1">
@@ -35,11 +46,24 @@ export function AppInfoSettings() {
               딸깍 데스크톱 {APP_VERSION}
               <span className="font-mono rounded-[6px] px-1.5 py-0.5" style={{ fontSize: 12, fontWeight: 400, color: color.text.secondary, background: color.surface.hover }}>{APP_COMMIT}</span>
             </p>
-            <p style={{ fontSize: 13, color: "#047857", marginTop: 1 }}>최신 버전이에요</p>
+            {state === "available"
+              ? (
+                <p className="flex items-center gap-1.5" style={{ fontSize: 13, color: color.brand, fontWeight: 500, marginTop: 1 }} aria-live="polite">
+                  <span className="size-1.5 rounded-full" style={{ background: color.brand }} aria-hidden />
+                  새 버전 {MOCK_NEXT_VERSION}이 나왔어요. 설치 파일을 받아 설치하면 바뀌어요
+                </p>
+              )
+              : <p style={{ fontSize: 13, color: "#047857", marginTop: 1 }}>최신 버전이에요</p>}
           </div>
-          <Button variant="secondary" size="md" loading={updating} onClick={checkUpdate}>
-            <RefreshCw size={15} strokeWidth={1.8} />업데이트 확인
-          </Button>
+          {state === "available" ? (
+            <Button variant="primary" size="md" onClick={download}>
+              <Download size={15} strokeWidth={2} />설치 파일 받기
+            </Button>
+          ) : (
+            <Button variant="secondary" size="md" loading={state === "checking"} onClick={checkUpdate}>
+              <RefreshCw size={15} strokeWidth={1.8} />업데이트 확인
+            </Button>
+          )}
         </div>
         <div className="flex items-center gap-3 px-4 py-3.5" style={{ borderTop: `1px solid ${color.surface.hover}` }}>
           <div className="min-w-0 flex-1">

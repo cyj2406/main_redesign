@@ -19,12 +19,14 @@ import { PanelCloseButton } from "@/app/components/editor-shell/SideDock";
  *   - 카드를 누르면 바로 바꾸지 않고 미리보기 창(TemplatePreview)을 띄운다.
  *   - 결과가 없으면 딸깍 AI로 이어 준다.
  */
-export function TemplatePanel({ kind, preset = "image", width = 300, onPreview, onBlank, onAskAi, onClose }: {
+export function TemplatePanel({ kind, preset = "image", width = 300, selectedId, onPreview, onBlank, onAskAi, onClose }: {
   kind: DocKind;
   /** 이미지 편집기의 콘텐츠 종류(카드뉴스 · 상세페이지 …). 템플릿과 용도 칩이 이 종류의 것만 나온다 */
   preset?: ContentPreset;
   /** 패널 너비(끌어서 조절, 2026-11-19). 넓히면 카드가 한 줄에 더 들어간다 */
   width?: number;
+  /** 지금 문서에 들어간 템플릿. 파란 테두리로 표시한다(2026-12-04) */
+  selectedId?: string;
   onPreview: (t: DocTemplate) => void;
   onBlank: () => void;
   onAskAi: (query: string) => void;
@@ -100,12 +102,12 @@ export function TemplatePanel({ kind, preset = "image", width = 300, onPreview, 
               </button>
             )}
             {list.map((x) => (
-              <button key={x.id} type="button" onClick={() => onPreview(x)} className="group text-left outline-none" aria-label={`${x.title} 미리보기`}>
-                <span className="block rounded-lg overflow-hidden transition-shadow group-hover:shadow-[0_0_0_2px_#4f7bff] group-focus-visible:shadow-[0_0_0_2px_#4f7bff]" style={{ boxShadow: "0 0 0 1px #e2e8f0" }}>
+              <button key={x.id} type="button" onClick={() => onPreview(x)} className="group text-left outline-none" aria-label={`${x.title} 미리보기`} aria-current={x.id === selectedId ? "true" : undefined}>
+                <span className="block rounded-lg overflow-hidden transition-shadow group-hover:shadow-[0_0_0_2px_#4f7bff] group-focus-visible:shadow-[0_0_0_2px_#4f7bff]" style={{ boxShadow: x.id === selectedId ? "0 0 0 2px #4f7bff" : "0 0 0 1px #e2e8f0" }}>
                   <PaperThumb template={x} scale={wideCards ? 2 : 1.25} />
                 </span>
                 <span className="block truncate mt-2" style={{ fontSize: editorType.body, fontWeight: 600, color: "#111827" }} title={x.title}>{x.title}</span>
-                <span className="block" style={{ fontSize: editorType.caption, color: "#94a3b8" }}>{x.category}</span>
+                <span className="block" style={{ fontSize: editorType.caption, color: x.id === selectedId ? "#4f7bff" : "#94a3b8", fontWeight: x.id === selectedId ? 600 : undefined }}>{x.id === selectedId ? "지금 쓰는 템플릿" : x.category}</span>
               </button>
             ))}
           </div>

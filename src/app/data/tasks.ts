@@ -202,6 +202,19 @@ export const TASK_GROUPS: TaskGroup[] = [
       { id: "eventpage", label: "행사 안내 페이지", desc: "일정과 참여 방법", status: "soon", icon: CalendarDays, illustration: artEventpage, hiddenFromListing: true },
     ],
   },
+  // 디자인 스튜디오(2026-12-04) — 요청 작성 도우미 "만들 작업"이 홈 기능 격자와 같은 17개를 쓰게 되면서 생긴 작업.
+  // 다른 카드 목록(전체 기능 등)에는 아직 안 보이게 hiddenFromListing. 그림은 가장 가까운 기존 그림을 빌린다.
+  {
+    id: "studio",
+    name: "디자인 스튜디오",
+    icon: Image,
+    tasks: [
+      { id: "retouch", label: "사진 합성·편집", desc: "사진을 합성하고 편집", status: "available", icon: Image, illustration: artPhoto, wsCategory: "image", tabLabel: "전체", hiddenFromListing: true },
+      { id: "colorgrade", label: "사진 보정", desc: "밝기와 색감 보정", status: "available", icon: Image, illustration: artPhoto, wsCategory: "image", tabLabel: "전체", hiddenFromListing: true },
+      { id: "vectorart", label: "로고·일러스트", desc: "로고, 아이콘, 캐릭터", status: "available", icon: Image, illustration: artPhoto, wsCategory: "image", tabLabel: "전체", hiddenFromListing: true },
+      { id: "uidesign", label: "UI 디자인", desc: "앱과 웹 화면", status: "available", icon: Smartphone, illustration: artAppintro, wsCategory: "landing", tabLabel: "전체", hiddenFromListing: true },
+    ],
+  },
   {
     id: "audio",
     name: "오디오",
