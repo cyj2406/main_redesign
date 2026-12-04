@@ -75,7 +75,7 @@ import { useProfile } from "@/app/state/profile";
 
 
 // ─── 타입 ──────────────────────────────────────────────────────────────────────
-type Screen = "home" | "templates" | "cardnews-editor" | "image-ai" | "landing-ai" | "forms-ai" | "forms-fill" | "docs-ai" | "audio-ai" | "ppt-ai" | "video-ai" | "favorites" | "mywork" | "notifications-all" | "search" | "request-help" | "pricing" | "subscription-complete" | "mypage" | "wiki";
+type Screen = "home" | "templates" | "cardnews-editor" | "image-ai" | "landing-ai" | "forms-ai" | "forms-fill" | "docs-ai" | "audio-ai" | "ppt-ai" | "video-ai" | "favorites" | "mywork" | "notifications-all" | "search" | "request-help" | "pricing" | "subscription-complete" | "mypage" | "wiki" | "company-admin";
 export type WorkspaceCategory = "docs" | "ppt" | "video" | "landing" | "image" | "detail";
 const WS_LABEL: Record<WorkspaceCategory, string> = { docs: "문서", ppt: "PPT", video: "영상", landing: "랜딩페이지", image: "이미지", detail: "상세페이지" };
 const WS_COLOR: Record<WorkspaceCategory, string> = { docs: "#3B82F6", ppt: "#8B5CF6", video: "#EF4444", landing: "#22C55E", image: "#F59E0B", detail: "#EC4899" };
@@ -1237,8 +1237,10 @@ function SidebarDrawer({ open, onClose, currentScreen, onNavigate, onSettingsOpe
               ...(planB ? [] : [{ s: "favorites" as Screen, icon: <IconStar />, label: "즐겨찾기" }]),
               // 2026-12-04 회사 위키(개발 서버 /workspace/wiki 기능 그대로, docs/design-system.md "회사 위키")
               { s: "wiki" as Screen, icon: <BookOpen size={20} strokeWidth={1.67} />, label: "회사 위키" },
-            ].map(({ s, icon, label }) => (
-              <button key={s} onClick={() => nav(s)}
+              // 2026-12-04 회사 관리: 사이드에만 두고 화면은 아직 없다. 누르면 준비 중 안내만 띄운다
+              { s: "company-admin" as Screen, icon: <Users size={20} strokeWidth={1.67} />, label: "회사 관리", soon: true },
+            ].map(({ s, icon, label, soon }: { s: Screen; icon: ReactNode; label: string; soon?: boolean }) => (
+              <button key={s} onClick={() => (soon ? showToast("회사 관리는 준비 중이에요.") : nav(s))}
                 aria-current={active(s) ? "page" : undefined}
                 aria-label={railed ? label : undefined}
                 title={railed ? label : undefined}
