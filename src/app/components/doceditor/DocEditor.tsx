@@ -26,10 +26,17 @@ import artPpt from "@/assets/home/features/pptx.png";
 import artPdf from "@/assets/home/features/pdf-form.png";
 import artVideo from "@/assets/home/features/video.png";
 import artImage from "@/assets/home/features/image.png";
+import artPhoto from "@/assets/home/features/photo.png";
+import artColor from "@/assets/home/features/color.png";
+import artVector from "@/assets/home/features/illustration.png";
+import artLayout from "@/assets/home/features/layout.png";
+import { ColorEditorFrame, LayoutEditorFrame, PhotoEditorFrame, VectorEditorFrame } from "./StudioFrames";
 
 import { DocCommentLayer, docThreadActions, snapToSheetCell, useDocCommentMembers, type DocThread } from "./DocCommentLayer";
 import { ThreadPopover } from "@/app/components/uidesign/Comments";
-import { DOC_TEMPLATES, type DocKind, type DocTemplate } from "./docTemplates";
+import { DOC_TEMPLATES, type ContentPreset, type DocKind, type DocTemplate } from "./docTemplates";
+import { CONTENT_PRESET } from "./contentPresets";
+import { layoutRatio } from "./PaperThumb";
 import { MockToolbar } from "./MockToolbar";
 import { EditorLoading, EmbeddedStatus, EmbeddedTop, ImageEditorFrame, PdfHome, PdfTop, VideoEditorFrame } from "./EmbeddedChrome";
 import { PaperThumb } from "./PaperThumb";
@@ -109,6 +116,19 @@ const IMAGE_BRIEF: BriefConfig = {
   compose: (v) => [`「${v.topic.trim()}」 이미지 만들어 줘.`, v.size && `크기: ${v.size}`, v.mood && `분위기: ${v.mood}`, v.copy?.trim() && `꼭 넣을 문구: ${v.copy.trim()}`].filter(Boolean).join("\n"),
 };
 
+/** 디자인 스튜디오 공용 브리프(2026-12-04): 무엇을 · 분위기 · 덧붙일 말 */
+function STUDIO_BRIEF(noun: string, placeholder: string): BriefConfig {
+  return {
+    submitLabel: `${noun} 만들기`,
+    fields: [
+      { id: "topic", label: "무엇을 할까요", placeholder, required: true },
+      { id: "mood", label: "분위기", placeholder: "", chips: ["깔끔한", "따뜻한", "선명한", "차분한"] },
+      { id: "more", label: "덧붙일 말", placeholder: "예: 색은 파랑 계열로", multiline: true },
+    ],
+    compose: (v) => [`${v.topic.trim()}`, v.mood && `분위기: ${v.mood}`, v.more?.trim() && v.more.trim()].filter(Boolean).join("\n"),
+  };
+}
+
 /**
  * 템플릿 브리프(2026-11-19, dev "○○ 브리프" 참고) — 템플릿을 넣은 문서면 "자세히 적어서 요청하기"가 그 템플릿 칸으로 바뀐다.
  * 칸 = 템플릿의 "들어 있는 항목"(최대 6개), 비운 칸은 AI가 알맞게 채운다. dev처럼 공통 칸(분위기·로고 등)을 함께 늘어놓지 않는다.
@@ -178,8 +198,28 @@ const CONF: Record<DocKind, { appId: string; appName: string; label: string; ico
     suggestions: ["가을 할인 이벤트 이미지 만들어 줘", "유튜브 썸네일 만들어 줘", "카드뉴스 표지 만들어 줘"],
     example: "“가운데에 '가을 신메뉴 출시'를 크게 넣고 아래에 할인 문구를 넣어 줘”", brief: IMAGE_BRIEF,
   },
+  // 디자인 스튜디오(2026-12-04, 딸깍앱 이름 그대로). 안쪽은 StudioFrames 의 모양만
+  photo: {
+    appId: "photo", appName: "딸깍 포토", label: "사진", icon: artPhoto, ext: "psd", untitled: "제목 없는 사진", place: "레이어", surface: "캔버스",
+    suggestions: ["제품 사진 배경을 바다로 바꿔 줘", "인물 사진 잡티 지워 줘", "사람만 남기고 배경 지워 줘"],
+    example: "“제품만 남기고 배경을 하얀 스튜디오로 바꿔 줘”", brief: STUDIO_BRIEF("사진", "예: 제품 사진 배경을 바다로 합성"),
+  },
+  color: {
+    appId: "color", appName: "딸깍 보정", label: "사진", icon: artColor, ext: "jpg", untitled: "제목 없는 사진", place: "사진", surface: "사진",
+    suggestions: ["사진을 따뜻한 필름 느낌으로 바꿔 줘", "흐린 하늘을 맑게 해 줘", "인물 피부 톤을 밝게 해 줘"],
+    example: "“노출을 조금 올리고 하늘을 더 파랗게 해 줘”", brief: STUDIO_BRIEF("보정", "예: 여행 사진 10장을 따뜻한 느낌으로 맞춰 줘"),
+  },
+  vector: {
+    appId: "vector", appName: "딸깍 벡터", label: "그림", icon: artVector, ext: "svg", untitled: "제목 없는 그림", place: "대지 1", surface: "대지",
+    suggestions: ["카페 로고 만들어 줘", "선 아이콘 12개 그려 줘", "귀여운 마스코트 그려 줘"],
+    example: "“'딸깍 카페' 글자로 둥근 로고를 그려 줘”", brief: STUDIO_BRIEF("그림", "예: 파란색 둥근 카페 로고"),
+  },
+  layout: {
+    appId: "layout", appName: "딸깍 레이아웃", label: "책자", icon: artLayout, ext: "pdf", untitled: "제목 없는 책자", place: "1쪽", surface: "쪽",
+    suggestions: ["제품 카탈로그 8쪽 만들어 줘", "사보 표지랑 차례 잡아 줘", "에세이 본문 앉혀 줘"],
+    example: "“제품 사진 6개로 카탈로그 4쪽을 짜 줘”", brief: STUDIO_BRIEF("책자", "예: 신제품 카탈로그 8쪽"),
+  },
 };
-const appName = (kind: DocKind) => CONF[kind].appName;
 /** ▷▾ 보기 옵션(Figma 참고) — 첫 옵션이 ▷ 바로 실행. 도구마다 "결과를 보는" 방법이 다르다 */
 /** ▷ 보기 방법. 2026-11-19부터 상단 ▷는 PPT(발표)만 쓴다. 한글·워드·엑셀·PDF·이미지는 편집 화면이 곧 결과물이라 뺐다(Google Docs·Word·미리캔버스도 상단에 미리보기 버튼 없음) */
 const PRESENT: Record<DocKind, { id: string; label: string; shortcut?: string; keys?: (e: KeyboardEvent) => boolean }[]> = {
@@ -193,6 +233,10 @@ const PRESENT: Record<DocKind, { id: string; label: string; shortcut?: string; k
   pdf: [{ id: "present", label: "발표 모드" }, { id: "print", label: "인쇄 미리 보기" }],
   video: [{ id: "play", label: "재생" }, { id: "full", label: "전체 화면 미리 보기" }],
   image: [{ id: "preview", label: "미리 보기" }, { id: "actual", label: "실제 크기로 보기" }],
+  photo: [{ id: "actual", label: "실제 크기로 보기" }],
+  color: [{ id: "compare", label: "보정 전과 나란히 보기" }],
+  vector: [{ id: "outline", label: "윤곽선 보기" }],
+  layout: [{ id: "spread", label: "펼친 면으로 보기" }, { id: "print", label: "인쇄 미리 보기" }],
 };
 const STEPS: Record<DocKind, string[]> = {
   hangul: ["요청 읽기", "목차 잡기", "본문 쓰기", "문서에 넣기"],
@@ -202,6 +246,10 @@ const STEPS: Record<DocKind, string[]> = {
   pdf: ["PDF 읽기", "내용 정리", "결과 만들기"],
   video: ["요청 읽기", "장면 나누기", "자막·음악 넣기", "타임라인에 넣기"],
   image: ["요청 읽기", "구도 잡기", "요소 배치", "캔버스에 넣기"],
+  photo: ["사진 읽기", "피사체 고르기", "레이어 나누기", "캔버스에 넣기"],
+  color: ["사진 읽기", "밝기 맞추기", "색 맞추기", "사진에 입히기"],
+  vector: ["요청 읽기", "모양 잡기", "선 다듬기", "대지에 넣기"],
+  layout: ["요청 읽기", "쪽 나누기", "글과 사진 앉히기", "문서에 넣기"],
 };
 const AI_SHORTCUT = "⌘J";
 /** 문서 편집기 다운로드 형식(2026-11-27). 첫 번째가 기본. PDF는 형식이 하나라 고르는 창 없이 바로 */
@@ -211,14 +259,18 @@ const DOC_FORMATS: Partial<Record<DocKind, { id: string; label: string; hint?: s
   word: [{ id: "docx", label: "워드 (DOCX)" }, { id: "pdf", label: "PDF" }],
   excel: [{ id: "xlsx", label: "엑셀 (XLSX)" }, { id: "csv", label: "CSV" }, { id: "pdf", label: "PDF" }],
   ppt: [{ id: "pptx", label: "파워포인트 (PPTX)" }, { id: "pdf", label: "PDF" }, { id: "png", label: "PNG" }],
+  photo: [{ id: "psd", label: "PSD", hint: "레이어를 그대로 남겨요" }, { id: "png", label: "PNG" }, { id: "jpg", label: "JPG" }],
+  color: [{ id: "jpg", label: "JPG", hint: "어디서나 잘 열려요" }, { id: "png", label: "PNG" }, { id: "tiff", label: "TIFF", hint: "인쇄용, 파일이 커요" }],
+  vector: [{ id: "svg", label: "SVG", hint: "웹에서 크기를 바꿔도 선명해요" }, { id: "pdf", label: "PDF" }, { id: "png", label: "PNG" }],
+  layout: [{ id: "pdf", label: "인쇄용 PDF" }, { id: "png", label: "쪽마다 PNG" }],
 };
-const LOADING_TITLE: Record<DocKind, string> = { hangul: "한글 문서를 여는 중", word: "문서를 여는 중", excel: "시트를 여는 중", ppt: "프레젠테이션을 여는 중", pdf: "딸깍 PDF를 여는 중", image: "이미지 편집기를 여는 중", video: "영상 편집기를 준비하는 중" };
+const LOADING_TITLE: Record<DocKind, string> = { hangul: "한글 문서를 여는 중", word: "문서를 여는 중", excel: "시트를 여는 중", ppt: "프레젠테이션을 여는 중", pdf: "딸깍 PDF를 여는 중", image: "이미지 편집기를 여는 중", video: "영상 편집기를 준비하는 중", photo: "딸깍 포토 준비 중", color: "딸깍 보정 준비 중", vector: "딸깍 벡터 준비 중", layout: "딸깍 레이아웃 준비 중" };
 
 interface AiDraft { title: string; sections: { heading: string; body: string }[] }
 type DocCauseBy = "ai" | "template" | "restore" | "manual";
 /** 버전 하나 = 그때 파일 상태(2026-11-20 다시 설계: 바뀐 "뒤" 상태를 남긴다, 제목은 그 상태를 만든 일). docs/editor-common-header.md "24" */
 interface DocVersion { id: string; at: number; title: string; author: string; saved?: boolean; savedName?: string; snap: { name: string; templateId?: string; ai?: AiDraft } }
-interface DocFile { id: string; name: string; templateId?: string; ai?: AiDraft; threads?: DocThread[]; updatedAt: number; /** 예전 버전 기록(바뀌기 직전 상태, 더는 쓰지 않음) */ versions?: unknown[]; /** 버전 기록: 내용이 바뀐 뒤 상태, 최신이 끝, 최대 30개 */ hist?: DocVersion[]; /** 지금 상태인 버전(되돌리면 그 버전으로 옮겨 간다). 없으면 마지막 */ curId?: string; /** PDF로 연 파일 이름(내용은 메모리의 object URL) */ pdfName?: string; /** 지금 내용을 만든 일(AI 요청 문장 · 템플릿 이름). 버전 기록 제목이 된다 */ cause?: string; causeBy?: DocCauseBy }
+interface DocFile { id: string; name: string; /** 이미지 편집기에서 만든 콘텐츠 종류(카드뉴스 · 상세페이지 …). 없으면 이미지 */ preset?: ContentPreset; templateId?: string; ai?: AiDraft; threads?: DocThread[]; updatedAt: number; /** 예전 버전 기록(바뀌기 직전 상태, 더는 쓰지 않음) */ versions?: unknown[]; /** 버전 기록: 내용이 바뀐 뒤 상태, 최신이 끝, 최대 30개 */ hist?: DocVersion[]; /** 지금 상태인 버전(되돌리면 그 버전으로 옮겨 간다). 없으면 마지막 */ curId?: string; /** PDF로 연 파일 이름(내용은 메모리의 object URL) */ pdfName?: string; /** 지금 내용을 만든 일(AI 요청 문장 · 템플릿 이름). 버전 기록 제목이 된다 */ cause?: string; causeBy?: DocCauseBy }
 const isEmpty = (d: DocFile) => !d.templateId && !d.ai && !d.pdfName;
 const versionTitle = (d: Pick<DocFile, "templateId" | "ai" | "name">) => d.ai ? d.ai.title : d.templateId ? `${DOC_TEMPLATES.find((t) => t.id === d.templateId)?.title ?? "템플릿"} 템플릿` : d.name;
 const storeKey = (kind: DocKind) => `ddalkkak.doceditor.${kind}.v1`;
@@ -236,8 +288,10 @@ function titleFromPrompt(p: string): string {
   return p.replace(/(초안|을|를)?\s*(써|만들어|작성해|정리해)\s*(줘|주세요|줄래)[.!?]?$/u, "").trim().slice(0, 30) || "새 문서";
 }
 
-export function DocEditor({ kind, onBack, onBellClick, onSwitchApp, profileMenu, onManageModels, initialDocId, initialTemplate, initialPrompt }: {
+export function DocEditor({ kind, preset: presetProp, onBack, onBellClick, onSwitchApp, profileMenu, onManageModels, initialDocId, initialTemplate, initialPrompt }: {
   kind: DocKind;
+  /** 이미지 편집기의 콘텐츠 종류(2026-12-04, 홈 "콘텐츠 제작"). 편집기 이름, 캔버스 크기, 템플릿만 바뀐다. 최근 파일로 열면 그 파일의 종류를 따른다 */
+  preset?: ContentPreset;
   onBack: () => void;
   onBellClick?: () => void;
   onSwitchApp?: (appId: string) => void;
@@ -251,7 +305,12 @@ export function DocEditor({ kind, onBack, onBellClick, onSwitchApp, profileMenu,
   /** 홈 B안 "빈 화면에서 시작": 딸깍 AI 입력창에 이 문장을 넣어 둔다 */
   initialPrompt?: string;
 }) {
-  const conf = CONF[kind];
+  const [preset] = useState<ContentPreset>(() => (kind === "image" && initialDocId ? load(kind).find((d) => d.id === initialDocId)?.preset : undefined) ?? presetProp ?? "image");
+  const content = CONTENT_PRESET[preset];
+  const conf = kind === "image" && preset !== "image"
+    ? { ...CONF.image, appName: content.appName, label: content.label, icon: content.icon, untitled: content.untitled, suggestions: [content.example], example: `“${content.example}”` }
+    : CONF[kind];
+  const sizeLabel = `${content.width} × ${content.height}`;
   const profile = useProfile();
   const me: CommentAuthor = useMemo(() => ({ name: profile.name, avatarUrl: profile.avatarUrl, collabColor: profile.collabColor }), [profile]);
   const members = useDocCommentMembers(me);
@@ -265,7 +324,7 @@ export function DocEditor({ kind, onBack, onBellClick, onSwitchApp, profileMenu,
   const [docs, setDocs] = useState<DocFile[]>(() => {
     const prev = load(kind);
     if (initialDocId && prev.some((d) => d.id === initialDocId)) return prev;
-    return [...prev, { id: newId(), name: untitledName(prev), updatedAt: Date.now() }];
+    return [...prev, { id: newId(), name: untitledName(prev), updatedAt: Date.now(), ...(kind === "image" && preset !== "image" ? { preset } : {}) }];
   });
   const [openIds, setOpenIds] = useState<string[]>(() => [initialDocId && docs.some((d) => d.id === initialDocId) ? initialDocId : docs[docs.length - 1].id]);
   const [activeId, setActiveId] = useState(openIds[0]);
@@ -384,7 +443,7 @@ export function DocEditor({ kind, onBack, onBellClick, onSwitchApp, profileMenu,
   const askAi = (text: string) => { setDock("ai"); setAiDot(false); setPrefill({ text, key: Date.now() }); };
 
   const openNew = (p: Partial<DocFile> = {}) => {
-    const d: DocFile = { id: newId(), name: untitledName(docs), updatedAt: Date.now(), ...p };
+    const d: DocFile = { id: newId(), name: untitledName(docs), updatedAt: Date.now(), ...(kind === "image" && preset !== "image" ? { preset } : {}), ...p };
     setDocs((l) => [...l, d]);
     // 한 화면에 파일 하나: 새 파일을 열면 지금 파일 자리를 바꾼다(지금 파일은 저장돼 있고 사이드바 최근 작업에 남는다)
     setOpenIds([d.id]);
@@ -417,7 +476,7 @@ export function DocEditor({ kind, onBack, onBellClick, onSwitchApp, profileMenu,
   const runAi = async (req: AiRequest, onStep: (l: string) => void, isCancelled: () => boolean): Promise<AiResult> => {
     if (req.prompt.trim().length < 4) {
       await new Promise((r) => setTimeout(r, 400));
-      return { summary: kind === "video" ? "어떤 영상을 만들지 조금 더 알려 주세요. 예: “신메뉴 홍보 15초 숏폼 만들어 줘”" : kind === "image" ? "어떤 이미지를 만들지 조금 더 알려 주세요. 예: “가을 할인 이벤트 이미지 만들어 줘”" : kind === "ppt" ? "어떤 발표 자료를 만들지 조금 더 알려 주세요. 예: “신제품 출시 발표 5장 만들어 줘”" : kind === "excel" ? "어떤 표를 만들지 조금 더 알려 주세요. 예: “11월 매장별 매출 표 만들어 줘”" : "어떤 문서를 쓸지 조금 더 알려 주세요. 예: “다음 달 워크숍 안내 공문 써 줘”", credit: 0, stepsDone: 0, stopped: false, addedCount: 0, clarify: true };
+      return { summary: studio ? `무엇을 할지 조금 더 알려 주세요. 예: ${conf.example}` : kind === "video" ? "어떤 영상을 만들지 조금 더 알려 주세요. 예: “신메뉴 홍보 15초 숏폼 만들어 줘”" : kind === "image" ? `어떤 ${content.label}를 만들지 조금 더 알려 주세요. 예: “${content.example}”` : kind === "ppt" ? "어떤 발표 자료를 만들지 조금 더 알려 주세요. 예: “신제품 출시 발표 5장 만들어 줘”" : kind === "excel" ? "어떤 표를 만들지 조금 더 알려 주세요. 예: “11월 매장별 매출 표 만들어 줘”" : "어떤 문서를 쓸지 조금 더 알려 주세요. 예: “다음 달 워크숍 안내 공문 써 줘”", credit: 0, stepsDone: 0, stopped: false, addedCount: 0, clarify: true };
     }
     if (kind === "pdf") {
       if (!active.pdfName) {
@@ -459,7 +518,7 @@ export function DocEditor({ kind, onBack, onBellClick, onSwitchApp, profileMenu,
     // 모델에 따라: 딸깍 AI 높음 2배 · 낮음 절반, 내 키는 0(docs/ai-models.md "2-2")
     const credit = creditFor(req.model, 30);
     if (credit) setCreditBalance((b) => b - credit);
-    return { summary: kind === "video" ? `「${title}」 장면 ${heads.length}개를 타임라인에 넣었어요.` : kind === "image" ? `「${title}」 이미지를 캔버스에 만들었어요.` : kind === "excel" ? `「${title}」 표를 시트에 넣었어요. 열 ${heads.length}개.` : kind === "ppt" ? `「${title}」 슬라이드 ${heads.length}장을 만들었어요.` : `「${title}」 초안을 문서에 넣었어요. 항목 ${heads.length}개를 썼어요.`, credit, stepsDone: steps.length, stopped: false, addedCount: heads.length, target: { id: docId, label: title, icon: WORK_KINDS[workKindOf(kind, title)].icon, meta: `${conf.ext.toUpperCase()} · ${kind === "excel" ? `열 ${heads.length}개` : kind === "ppt" ? `슬라이드 ${heads.length}장` : kind === "video" ? `장면 ${heads.length}개` : kind === "image" ? "1080×1080" : `항목 ${heads.length}개`}` }, createdRootId: resultId };
+    return { summary: studio ? `「${title}」 시안을 ${conf.surface}에 넣었어요. 목업이라 실제 결과는 서비스에서 만들어요.` : kind === "video" ? `「${title}」 장면 ${heads.length}개를 타임라인에 넣었어요.` : kind === "image" ? `「${title}」 이미지를 캔버스에 만들었어요.` : kind === "excel" ? `「${title}」 표를 시트에 넣었어요. 열 ${heads.length}개.` : kind === "ppt" ? `「${title}」 슬라이드 ${heads.length}장을 만들었어요.` : `「${title}」 초안을 문서에 넣었어요. 항목 ${heads.length}개를 썼어요.`, credit, stepsDone: steps.length, stopped: false, addedCount: heads.length, target: { id: docId, label: title, icon: WORK_KINDS[workKindOf(kind, title)].icon, meta: `${conf.ext.toUpperCase()} · ${kind === "excel" ? `열 ${heads.length}개` : kind === "ppt" ? `슬라이드 ${heads.length}장` : kind === "video" ? `장면 ${heads.length}개` : kind === "image" ? sizeLabel.replace(/ /g, "") : `항목 ${heads.length}개`}` }, createdRootId: resultId };
   };
 
   // 영상편집은 코멘트 없음(dev: 딸깍 AI · 템플릿 · 기록만, docs/editor-common-header.md "1")
@@ -472,6 +531,8 @@ export function DocEditor({ kind, onBack, onBellClick, onSwitchApp, profileMenu,
   const [booting, setBooting] = useState(true);
   useEffect(() => { const t = window.setTimeout(() => setBooting(false), 1100); return () => window.clearTimeout(t); }, []);
   const embedded = kind === "hangul" || kind === "word" || kind === "excel" || kind === "ppt";
+  /** 디자인 스튜디오(보정 · 벡터 · 레이아웃): 안쪽 모양은 StudioFrames */
+  const studio = kind === "photo" || kind === "color" || kind === "vector" || kind === "layout";
 
   // ── 시작 튜토리얼 2, 3단계(한글, docs/starter-tour.md) ──
   const starter = useStarterPhase();
@@ -628,7 +689,7 @@ export function DocEditor({ kind, onBack, onBellClick, onSwitchApp, profileMenu,
     <div className="absolute inset-0 z-30 flex flex-col bg-[#f8fafc]" style={f}>
       <EditorHeader
         appIcon={conf.icon}
-        appName={appName(kind)}
+        appName={conf.appName}
         currentAppId={conf.appId}
         onSwitchApp={onSwitchApp}
         saveState={saveState}
@@ -650,10 +711,10 @@ export function DocEditor({ kind, onBack, onBellClick, onSwitchApp, profileMenu,
           groups: [{ id: "format", label: "파일 형식", type: "radio", default: DOC_FORMATS[kind]![0].id, options: DOC_FORMATS[kind]! }],
           onExport: (c) => showToast(`${active.name}.${c.format} 파일을 내려받을게요.`),
         } : kind === "image" ? {
-          title: "이미지 다운로드",
+          title: `${content.label} 다운로드`,
           groups: [
             { id: "format", label: "파일 형식", type: "radio", default: "png", options: [{ id: "png", label: "PNG", hint: "선명하고 배경을 투명하게 둘 수 있어요" }, { id: "jpg", label: "JPG", hint: "파일이 작아요" }, { id: "pdf", label: "PDF", hint: "인쇄할 때 좋아요" }] },
-            { id: "scale", label: "크기", type: "radio", default: "1", options: [{ id: "1", label: "1배", hint: "1080 × 1080" }, { id: "2", label: "2배", hint: "2160 × 2160, 더 선명해요" }] },
+            { id: "scale", label: "크기", type: "radio", default: "1", options: [{ id: "1", label: "1배", hint: sizeLabel }, { id: "2", label: "2배", hint: `${content.width * 2} × ${content.height * 2}, 더 선명해요` }] },
             // dev 다운로드 창의 "페이지 선택"(모든 페이지 1~N). 아래 페이지 줄에 여러 장을 둘 수 있어서 필요하다
             { id: "pages", label: "페이지 선택", type: "radio", default: "all", options: [{ id: "all", label: "모든 페이지 (1~1)" }, { id: "current", label: "지금 보는 페이지" }] },
           ],
@@ -704,6 +765,7 @@ export function DocEditor({ kind, onBack, onBellClick, onSwitchApp, profileMenu,
           <TemplatePanel
             width={tplPanel.width}
             kind={kind}
+            preset={preset}
             onPreview={setPreview}
             onBlank={() => { if (isEmpty(active)) { setTemplatesOpen(false); return; } openNew(); }}
             onAskAi={(q) => askAi(q ? `${q} 문서 써 줘` : "")}
@@ -714,7 +776,7 @@ export function DocEditor({ kind, onBack, onBellClick, onSwitchApp, profileMenu,
         {/* 가운데: 오픈소스 에디터 자리(목업) */}
         <main className="relative flex-1 min-w-0 flex flex-col bg-[#e9ebef]" aria-label="문서 편집 영역">
           {/* 2026-11-20: 한글 · 워드 · 엑셀 · PPT · PDF는 dev 캡처의 실제 에디터 모양(EmbeddedChrome, 동작 없음). 영상 · 이미지는 기존 도구 모음 */}
-          {kind === "pdf" ? <PdfTop /> : embedded ? <EmbeddedTop kind={kind} title={active.name} /> : kind === "image" || kind === "video" ? null : <MockToolbar kind={kind} />}
+          {kind === "pdf" ? <PdfTop /> : embedded ? <EmbeddedTop kind={kind} title={active.name} /> : kind === "image" || kind === "video" || studio ? null : <MockToolbar kind={kind} />}
           {booting && <EditorLoading title={LOADING_TITLE[kind]} sub={kind === "video" ? "처음 한 번만 내려받아요. 다음부터는 바로 열려요." : undefined} />}
           <input ref={pdfInput} type="file" accept="application/pdf,.pdf" className="sr-only" tabIndex={-1} onChange={(e) => { openPdf(e.target.files?.[0]); e.target.value = ""; }} />
           {kind === "pdf" && !pdfOpen ? <PdfHome onPick={() => pdfInput.current?.click()} onDrop={openPdf} /> : kind === "video" ? (
@@ -726,10 +788,19 @@ export function DocEditor({ kind, onBack, onBellClick, onSwitchApp, profileMenu,
                 : (active.ai?.title ?? tpl?.title) ? <div className="absolute inset-0 flex items-center justify-center text-center" style={{ padding: "0 10%" }}><p style={{ fontSize: 20, fontWeight: 900, color: "#fff", wordBreak: "keep-all" }}>{active.ai?.title ?? tpl?.title}</p></div>
                 : null}
             />
+          ) : kind === "photo" ? (
+            <PhotoEditorFrame photo={active.ai ? undefined : tpl?.cover} title={active.ai?.title ?? tpl?.title} layers={active.ai?.sections.map((x) => x.heading) ?? tpl?.sections} />
+          ) : kind === "color" ? (
+            // 디자인 스튜디오(2026-12-04): 딸깍앱 화면 구성을 디자인 시스템 토큰으로. 템플릿 = 보정 프리셋(사진에 바로 입힘)
+            <ColorEditorFrame photo={tpl?.cover} title={active.ai?.title ?? tpl?.title} presetId={active.ai ? active.ai.title : tpl?.id} />
+          ) : kind === "vector" ? (
+            <VectorEditorFrame title={active.ai?.title ?? tpl?.title} sections={active.ai?.sections.map((x) => x.heading) ?? tpl?.sections} />
+          ) : kind === "layout" ? (
+            <LayoutEditorFrame title={active.ai?.title ?? tpl?.title} sections={active.ai?.sections.map((x) => x.heading) ?? tpl?.sections} />
           ) : kind === "image" ? (
             // 이미지 편집기: dev 캡처 모양(왼쪽 도구 · 눈금자 · 체크무늬 · 오른쪽 디자인 패널 · 아래 페이지 줄) 안에 캔버스
-            <ImageEditorFrame>
-              <div className="relative mx-auto bg-white" style={{ width: "100%", aspectRatio: "1 / 1", boxShadow: "0 1px 3px rgba(15,23,42,0.08), 0 0 0 1px #e2e8f0" }} aria-label="캔버스">
+            <ImageEditorFrame sizeLabel={`${sizeLabel} px`} wide={content.layout === "slide" || content.layout === "web"} tall={content.layout === "tall"}>
+              <div className="relative mx-auto bg-white" style={{ width: "100%", aspectRatio: layoutRatio(content.layout), boxShadow: "0 1px 3px rgba(15,23,42,0.08), 0 0 0 1px #e2e8f0" }} aria-label="캔버스">
                 {!active.ai && tpl?.cover ? <img src={tpl.cover} alt="" className="absolute inset-0 w-full h-full object-cover" draggable={false} />
                   : !active.ai && tpl ? <PaperThumb template={tpl} scale={4.2} />
                   : active.ai ? (

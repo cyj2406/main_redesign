@@ -347,7 +347,14 @@ export function EditorLoading({ title, sub = "잠시만 기다려 주세요." }:
  *  - 왼쪽 도구: 선택 · 텍스트 · 도형 · 이미지 · 배경 · 그리기 · 지우개 │ 배경 제거 · HTML 분리. AI 생성 · AI 수정은 오른쪽 딸깍 AI와 겹쳐 뺐다
  *  - 아래: [마스터] [페이지 1] [+] ··· 1080 × 1080 px(키보드 단축키 버튼은 뺐다)
  */
-export function ImageEditorFrame({ children }: { children: ReactNode }) {
+export function ImageEditorFrame({ children, sizeLabel = "1080 × 1080 px", wide, tall }: {
+  children: ReactNode;
+  /** 아래 줄 오른쪽 캔버스 크기(2026-12-04, 콘텐츠 종류마다 다르다) */
+  sizeLabel?: string;
+  /** 가로로 넓은 캔버스(웹 슬라이드, 랜딩페이지)는 더 넓게, 세로로 긴 캔버스(상세페이지)는 좁게 */
+  wide?: boolean;
+  tall?: boolean;
+}) {
   const BAR = "#f6f7f9";
   const LINE = "1px solid #e5e7eb";
   const ACC = "#2b6ce6";
@@ -381,7 +388,7 @@ export function ImageEditorFrame({ children }: { children: ReactNode }) {
           <div className="flex-1 min-h-0 flex">
             <div aria-hidden className="w-6 shrink-0" style={{ background: BAR, borderRight: LINE }} />
             <div className="flex-1 min-w-0 overflow-auto ui-scroll flex items-center justify-center p-8" style={{ background: "#e9ebef" }}>
-              <div className="w-full" style={{ maxWidth: 480 }}>{children}</div>
+              <div className="w-full" style={{ maxWidth: wide ? 720 : tall ? 240 : 480 }}>{children}</div>
             </div>
           </div>
         </div>
@@ -402,7 +409,7 @@ export function ImageEditorFrame({ children }: { children: ReactNode }) {
         <span className="w-14 h-12 rounded-lg flex flex-col items-center justify-center gap-0.5" style={{ background: "#fff", boxShadow: "inset 0 0 0 1px #e5e7eb" }}><PanelTop size={15} color="#475569" /><span style={{ ...T, fontSize: 10.5, color: "#475569", fontWeight: 600 }}>마스터</span></span>
         <span className="w-12 h-12 rounded-lg relative" style={{ boxShadow: `inset 0 0 0 1.5px ${ACC}`, background: "#fff" }}><span className="absolute left-1 top-0.5" style={{ ...T, fontSize: 9, color: "#64748b" }}>1</span></span>
         <span className="w-12 h-12 rounded-lg flex items-center justify-center" style={{ border: "1.5px dashed #cfd5dd" }}><Plus size={16} color="#94a3b8" /></span>
-        <span className="ml-auto" style={{ ...T, fontSize: 12.5, fontWeight: 600, color: "#475569" }}>1080 × 1080 px</span>
+        <span className="ml-auto" style={{ ...T, fontSize: 12.5, fontWeight: 600, color: "#475569" }}>{sizeLabel}</span>
       </div>
     </div>
   );

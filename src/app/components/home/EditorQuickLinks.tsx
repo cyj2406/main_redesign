@@ -6,7 +6,7 @@ import { EDITOR_APPS } from "@/app/components/editor-shell/apps";
 
 /** 홈 아이콘 줄이 여는 에디터 — App이 워크스페이스 카테고리·결과 형식으로 바꿔 연다. */
 // "layer"는 홈 줄에서 빠졌지만(2026-11-13) App.openEditor가 레이어 분리 미니 에디터로 여는 길은 남아 있다.
-export type EditorKind = "image" | "word" | "hangul" | "ppt" | "excel" | "pdf" | "uidesign" | "video" | "layer";
+export type EditorKind = "image" | "word" | "hangul" | "ppt" | "excel" | "pdf" | "uidesign" | "video" | "photo" | "color" | "vector" | "layout" | "layer";
 
 /** 목록·그림·이름은 editor-shell/apps.ts 한 곳(공통 헤더 앱 전환 격자와 같은 목록, 2026-11-19). */
 const EDITORS: { kind: Exclude<EditorKind, "layer">; label: string; hint: string; art: string }[] =

@@ -30,6 +30,8 @@ const BAR: Record<DocKind, Item[]> = {
   pdf: [...UNDO, Type, Highlighter, Eraser, "|", Image, Crop, "|", { select: "100%", w: 72 }],
   video: [...UNDO, Scissors, Crop, "|", Captions, Type, Music, "|", SlidersHorizontal, Wand2, Plus],
   image: [...UNDO, Crop, Eraser, "|", Type, Shapes, Image, "|", SlidersHorizontal, Wand2],
+  // 디자인 스튜디오는 안쪽 모양(StudioFrames)에 자체 도구 줄이 있어 이 줄을 쓰지 않는다
+  photo: [], color: [], vector: [], layout: [],
 };
 
 export function MockToolbar({ kind }: { kind: DocKind }) {

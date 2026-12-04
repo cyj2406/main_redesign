@@ -7,8 +7,9 @@ import { Modal } from "@/app/components/common/Modal";
 import { IconTooltip } from "@/app/components/viewer/IconTooltip";
 import { color, f, editorType } from "@/app/styleTokens";
 
-import { DOC_CATEGORIES, templatesFor, type DocKind, type DocTemplate } from "./docTemplates";
-import { PaperThumb } from "./PaperThumb";
+import { CONTENT_CATEGORIES, DOC_CATEGORIES, templatesFor, type ContentPreset, type DocKind, type DocTemplate } from "./docTemplates";
+import { PaperThumb, layoutRatio } from "./PaperThumb";
+import { CONTENT_PRESET } from "./contentPresets";
 import { ChipRow } from "@/app/components/editor-shell/ChipRow";
 import { PanelCloseButton } from "@/app/components/editor-shell/SideDock";
 
@@ -18,8 +19,10 @@ import { PanelCloseButton } from "@/app/components/editor-shell/SideDock";
  *   - 카드를 누르면 바로 바꾸지 않고 미리보기 창(TemplatePreview)을 띄운다.
  *   - 결과가 없으면 딸깍 AI로 이어 준다.
  */
-export function TemplatePanel({ kind, width = 300, onPreview, onBlank, onAskAi, onClose }: {
+export function TemplatePanel({ kind, preset = "image", width = 300, onPreview, onBlank, onAskAi, onClose }: {
   kind: DocKind;
+  /** 이미지 편집기의 콘텐츠 종류(카드뉴스 · 상세페이지 …). 템플릿과 용도 칩이 이 종류의 것만 나온다 */
+  preset?: ContentPreset;
   /** 패널 너비(끌어서 조절, 2026-11-19). 넓히면 카드가 한 줄에 더 들어간다 */
   width?: number;
   onPreview: (t: DocTemplate) => void;
@@ -29,10 +32,13 @@ export function TemplatePanel({ kind, width = 300, onPreview, onBlank, onAskAi, 
 }) {
   const [query, setQuery] = useState("");
   const [cat, setCat] = useState("전체");
-  const all = useMemo(() => templatesFor(kind), [kind]);
+  const all = useMemo(() => templatesFor(kind, preset), [kind, preset]);
+  const content = kind === "image" ? CONTENT_PRESET[preset] : null;
+  /** 가로로 넓은 서식(PPT, 웹 슬라이드, 랜딩페이지)은 카드를 크게 1열로 */
+  const wideCards = kind === "ppt" || content?.layout === "slide" || content?.layout === "web";
   const q = query.trim().toLowerCase();
   const list = all.filter((x) => (cat === "전체" || x.category === cat) && (!q || [x.title, x.use, x.category, ...x.sections].join(" ").toLowerCase().includes(q)));
-  const chips = ["전체", ...DOC_CATEGORIES[kind]];
+  const chips = ["전체", ...(kind === "image" ? CONTENT_CATEGORIES[preset] : DOC_CATEGORIES[kind])];
 
   return (
     <div className="h-full flex flex-col bg-white" style={{ ...f, width }}>
@@ -47,7 +53,7 @@ export function TemplatePanel({ kind, width = 300, onPreview, onBlank, onAskAi, 
           <Search size={14} color="#94a3b8" />
           <input
             value={query} onChange={(e) => setQuery(e.target.value)}
-            placeholder={{ hangul: "공문, 신청서, 기안서…", word: "보고서, 회의록, 자기소개서…", excel: "견적, 지출, 급여…", ppt: "제안서, 실적 보고, 강의…", pdf: "", video: "숏폼, 브이로그, 리뷰…", image: "할인, 카드뉴스, 썸네일…" }[kind]}
+            placeholder={content ? content.searchHint : { hangul: "공문, 신청서, 기안서…", word: "보고서, 회의록, 자기소개서…", excel: "견적, 지출, 급여…", ppt: "제안서, 실적 보고, 강의…", pdf: "", video: "숏폼, 브이로그, 리뷰…", image: "", photo: "합성, 리터치, 배경…", color: "필름, 하늘, 인물…", vector: "로고, 아이콘, 캐릭터…", layout: "책, 잡지, 카탈로그…" }[kind]}
             aria-label="템플릿 검색"
             className="field-inline flex-1 min-w-0 bg-transparent outline-none" style={{ fontSize: editorType.body, color: "#111827" }}
           />
@@ -83,20 +89,20 @@ export function TemplatePanel({ kind, width = 300, onPreview, onBlank, onAskAi, 
             </button>
           </div>
         ) : (
-          <div className="grid gap-x-3 gap-y-3 pt-1" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${kind === "ppt" ? 200 : 120}px, 1fr))` }}>
+          <div className="grid gap-x-3 gap-y-3 pt-1" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${wideCards ? 200 : 120}px, 1fr))` }}>
             {cat === "전체" && !q && (
               <button type="button" onClick={onBlank} className="group text-left outline-none">
-                <span className="flex items-center justify-center rounded-lg transition-colors group-hover:bg-[#f8fafc] group-focus-visible:ring-2 group-focus-visible:ring-[#4f7bff]" style={{ aspectRatio: kind === "ppt" ? "16 / 9" : kind === "video" ? "9 / 16" : kind === "image" ? "1 / 1" : "1 / 1.414", border: "1.5px dashed #cbd5e1" }}>
+                <span className="flex items-center justify-center rounded-lg transition-colors group-hover:bg-[#f8fafc] group-focus-visible:ring-2 group-focus-visible:ring-[#4f7bff]" style={{ aspectRatio: content ? layoutRatio(content.layout) : kind === "ppt" ? "16 / 9" : kind === "video" ? "9 / 16" : kind === "photo" || kind === "color" || kind === "vector" ? "1 / 1" : "1 / 1.414", border: "1.5px dashed #cbd5e1" }}>
                   <Plus size={20} color="#94a3b8" />
                 </span>
-                <span className="block truncate mt-2" style={{ fontSize: editorType.body, fontWeight: 600, color: "#111827" }}>{{ ppt: "빈 프레젠테이션", excel: "빈 시트", video: "빈 프로젝트", image: "빈 캔버스" }[kind as string] ?? "빈 문서"}</span>
+                <span className="block truncate mt-2" style={{ fontSize: editorType.body, fontWeight: 600, color: "#111827" }}>{content ? content.blank : { ppt: "빈 프레젠테이션", excel: "빈 시트", video: "빈 프로젝트", photo: "새 문서", color: "사진 불러오기", vector: "빈 대지", layout: "빈 책자" }[kind as string] ?? "빈 문서"}</span>
                 <span className="block" style={{ fontSize: editorType.caption, color: "#94a3b8" }}>템플릿 없이 시작</span>
               </button>
             )}
             {list.map((x) => (
               <button key={x.id} type="button" onClick={() => onPreview(x)} className="group text-left outline-none" aria-label={`${x.title} 미리보기`}>
                 <span className="block rounded-lg overflow-hidden transition-shadow group-hover:shadow-[0_0_0_2px_#4f7bff] group-focus-visible:shadow-[0_0_0_2px_#4f7bff]" style={{ boxShadow: "0 0 0 1px #e2e8f0" }}>
-                  <PaperThumb template={x} scale={kind === "ppt" ? 2 : 1.25} />
+                  <PaperThumb template={x} scale={wideCards ? 2 : 1.25} />
                 </span>
                 <span className="block truncate mt-2" style={{ fontSize: editorType.body, fontWeight: 600, color: "#111827" }} title={x.title}>{x.title}</span>
                 <span className="block" style={{ fontSize: editorType.caption, color: "#94a3b8" }}>{x.category}</span>
@@ -128,7 +134,7 @@ export function TemplatePreview({ template, docHasContent, onApply, onClose, gui
     onApply({ target: "replace" });
     close();
   };
-  const wide = template.layout === "slide";
+  const wide = template.layout === "slide" || template.layout === "web";
   return (
     <Modal onClose={onClose} ariaLabel={`${template.title} 템플릿 미리보기`} maxWidth={wide ? 600 : 760}>
       {(close) => (
@@ -137,7 +143,7 @@ export function TemplatePreview({ template, docHasContent, onApply, onClose, gui
           <IconTooltip label="닫기"><button type="button" aria-label="닫기" onClick={close} className="absolute top-4 right-4 z-10 size-9 flex items-center justify-center rounded-full hover:bg-black/[0.06] outline-none focus-visible:ring-2 focus-visible:ring-[#4f7bff]" style={{ background: "rgba(255,255,255,0.92)" }}><X size={18} color="#334155" /></button></IconTooltip>
           {/* 미리보기는 서식 비율 그대로(2026-11-19 "너무 납작"): 오른쪽 글 높이에 맞춰 늘어나 아래가 비던 것을 없앴다.
               세로·정사각 서식은 옆에 크게, 가로(슬라이드 16:9) 서식은 위에 가로로 넓게 */}
-          <div className={`shrink-0 rounded-xl overflow-hidden ${wide ? "w-full" : "mx-auto sm:mx-0"}`} style={{ width: wide ? undefined : template.layout === "square" ? 340 : 300, boxShadow: "0 0 0 1px #e2e8f0, 0 8px 24px rgba(15,23,42,0.08)" }}>
+          <div className={`shrink-0 rounded-xl overflow-hidden ${wide ? "w-full" : "mx-auto sm:mx-0"}`} style={{ width: wide ? undefined : template.layout === "square" ? 340 : template.layout === "tall" ? 220 : 300, boxShadow: "0 0 0 1px #e2e8f0, 0 8px 24px rgba(15,23,42,0.08)" }}>
             <PaperThumb template={template} scale={2.4} />
           </div>
           <div className={`flex-1 min-w-0 flex flex-col ${wide ? "" : "sm:self-stretch"}`}>

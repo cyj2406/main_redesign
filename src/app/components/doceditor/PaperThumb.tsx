@@ -10,10 +10,16 @@ import type { DocTemplate } from "./docTemplates";
 const BAR = "#e5e7eb";
 const LINE = "#cbd5e1";
 
+/** 서식 모양별 가로:세로. 편집기 캔버스와 빈 칸도 이 값을 쓴다 */
+export function layoutRatio(layout: DocTemplate["layout"]) {
+  return layout === "slide" ? "16 / 9" : layout === "video" ? "9 / 16" : layout === "square" ? "1 / 1"
+    : layout === "portrait" ? "4 / 5" : layout === "tall" ? "1 / 2" : layout === "web" ? "16 / 10" : "1 / 1.414";
+}
+
 export function PaperThumb({ template, scale = 1, className }: { template: Pick<DocTemplate, "title" | "layout" | "cover" | "sections">; scale?: number; className?: string }) {
   const s = (n: number) => n * scale;
   // PPT는 16:9 가로, 나머지는 A4 세로
-  const ratio = template.layout === "slide" ? "16 / 9" : template.layout === "video" ? "9 / 16" : template.layout === "square" ? "1 / 1" : "1 / 1.414";
+  const ratio = layoutRatio(template.layout);
   if (template.cover) {
     return (
       <div className={`relative w-full overflow-hidden bg-white ${className ?? ""}`} style={{ aspectRatio: ratio }}>
@@ -21,7 +27,7 @@ export function PaperThumb({ template, scale = 1, className }: { template: Pick<
       </div>
     );
   }
-  if (template.layout === "video" || template.layout === "square") {
+  if (template.layout === "video" || template.layout === "square" || template.layout === "portrait" || template.layout === "tall" || template.layout === "web") {
     const dark = template.layout === "video";
     return (
       <div className={`relative w-full overflow-hidden flex flex-col justify-center ${className ?? ""}`} style={{ aspectRatio: ratio, background: dark ? "linear-gradient(180deg, #1f2937 0%, #0b1220 100%)" : "linear-gradient(135deg, #fde68a 0%, #fca5a5 100%)", padding: `0 ${s(10)}px` }}>

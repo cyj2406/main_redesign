@@ -1,6 +1,7 @@
 import { color, f, featureEntry, typography } from "@/app/styleTokens";
 import { EntryButton, type EditorKind } from "@/app/components/home/EditorQuickLinks";
 import { FEATURE_GROUPS, runFeature, type Feature } from "@/app/components/home/featureCatalog";
+import type { ContentPreset } from "@/app/components/doceditor/docTemplates";
 
 /** 한 묶음의 폭 — perRow 개 + 사이 간격(84 × 3 + 8 × 2 = 268). 5개 묶음은 이 폭 안에서 3 + 2 로 가운데 정렬된다 */
 const groupWidth = (n: number) => n * featureEntry.item + (n - 1) * featureEntry.gap;
@@ -44,13 +45,13 @@ function Group({ id, title, items, onPick, onboarding }: { id: string; title: st
  *   768~1199  : 세 묶음 그대로 나란히(구분선 포함), 묶음 안만 2열. 2 + 1 로 접히면 디자인 스튜디오만 혼자 떨어져서
  *   767 이하  : 묶음을 세로로 쌓고, 묶음마다 한 줄 가로 스크롤(화면 끝까지, 스냅). 제목은 왼쪽 정렬
  */
-export function HomeFeatureGrid({ onOpenEditor, onSearch, onOpenCardNews, onSoon }: {
+export function HomeFeatureGrid({ onOpenEditor, onSearch, onOpenContent, onSoon }: {
   onOpenEditor: (kind: EditorKind) => void;
   onSearch: (query: string) => void;
-  onOpenCardNews: () => void;
+  onOpenContent: (preset: ContentPreset) => void;
   onSoon: (label: string) => void;
 }) {
-  const pick = (it: Feature) => runFeature(it, { onOpenEditor, onSearch, onOpenCardNews, onSoon });
+  const pick = (it: Feature) => runFeature(it, { onOpenEditor, onSearch, onOpenContent, onSoon });
   const [office, content, design] = FEATURE_GROUPS;
   return (
     <nav aria-label="기능 바로가기" className="feature-catalog w-full flex flex-row flex-wrap items-stretch justify-center" style={{ columnGap: featureEntry.groupGapX, rowGap: featureEntry.groupGapY }}>

@@ -35,9 +35,9 @@ export type WorkKindId = keyof typeof WORK_KINDS;
 /** 정렬 순서 = 홈 격자 순서(오디오는 콘텐츠 제작 끝), 일반 대화는 맨 뒤 */
 export const WORK_KIND_ORDER = Object.keys(WORK_KINDS) as WorkKindId[];
 
-/** 편집기 파일 종류(EditorAppId) → 작업 종류. 이미지 편집기 파일은 Photo: 파일에 진입점(홈 이미지인지 Photo 인지)이 저장되지 않아서. 진입점을 저장하게 되면 그 값을 따른다 */
+/** 편집기 파일 종류(EditorAppId) → 작업 종류. 2026-12-04: Photo 가 딸깍 포토 편집기(photo)로 따로 생겨 이미지 편집기 파일은 "이미지" */
 const EDITOR_TO_KIND: Record<string, WorkKindId> = {
-  ppt: "pptx", hangul: "hwp", word: "docx", excel: "xlsx", pdf: "pdfForm", video: "video", image: "photo", uidesign: "uiDesign",
+  ppt: "pptx", hangul: "hwp", word: "docx", excel: "xlsx", pdf: "pdfForm", video: "video", image: "image", uidesign: "uiDesign", photo: "photo", color: "color", vector: "illustration", layout: "layout",
 };
 
 /**
